@@ -1,0 +1,270 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body {
+    margin: 0;
+    padding: 0;
+  }
+  body {
+    overscroll-behavior: none;
+  }
+  main > :first-child {
+    margin-top: 0 !important;
+  }
+  main > :last-child {
+    margin-bottom: 0 !important;
+  }
+}
+
+::-webkit-scrollbar {
+  display: none;
+}
+
+.material-symbols-outlined {
+  font-family: 'Material Symbols Outlined';
+  font-weight: normal;
+  font-style: normal;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  -webkit-font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+}
+
+@layer base {
+  :root {
+    --background: 210 40% 98%;
+    --foreground: 222 47% 11%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+
+    --primary: 221 83% 53%;
+    --primary-foreground: 210 40% 98%;
+
+    --secondary: 210 40% 96.1%;
+    --secondary-foreground: 222 47% 11.2%;
+
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 46.9%;
+
+    --accent: 210 40% 96.1%;
+    --accent-foreground: 222 47% 11.2%;
+
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 214.3 31.8% 91.4%;
+    --input: 214.3 31.8% 91.4%;
+    --ring: 221 83% 53%;
+
+    --radius: 1rem;
+
+    /* SRS 6-Level Colors (Light Mode) */
+    --srs-0: 215 16% 47%;  /* Slate */
+    --srs-1: 24 95% 53%;   /* Orange */
+    --srs-2: 38 92% 50%;   /* Amber */
+    --srs-3: 199 89% 48%;  /* Sky */
+    --srs-4: 262 83% 58%;  /* Violet */
+    --srs-5: 160 84% 39%;  /* Emerald */
+  }
+
+  .dark {
+    --background: 224 71% 4%;
+    --foreground: 213 31% 91%;
+
+    --card: 224 71% 7%;
+    --card-foreground: 213 31% 91%;
+
+    --popover: 224 71% 7%;
+    --popover-foreground: 213 31% 91%;
+
+    --primary: 217 91% 60%;
+    --primary-foreground: 222 47% 11%;
+
+    --secondary: 222 47% 11%;
+    --secondary-foreground: 210 40% 98%;
+
+    --muted: 223 47% 11%;
+    --muted-foreground: 215 20% 65%;
+
+    --accent: 216 34% 17%;
+    --accent-foreground: 210 40% 98%;
+
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 216 34% 17%;
+    --input: 216 34% 17%;
+    --ring: 224 76% 48%;
+
+    /* SRS 6-Level Colors (Dark Mode) */
+    --srs-0: 215 20% 65%;
+    --srs-1: 24 94% 61%;
+    --srs-2: 38 92% 55%;
+    --srs-3: 199 89% 56%;
+    --srs-4: 263 70% 65%;
+    --srs-5: 160 84% 45%;
+  }
+
+  /* Dynamic Theme: Cyberpunk Neon Studio */
+  [data-theme="cyberpunk"] {
+    --background: 240 25% 4%;
+    --foreground: 180 100% 95%;
+    --card: 240 20% 8%;
+    --primary: 326 100% 60%;
+    --secondary: 186 100% 50%;
+    --border: 240 20% 18%;
+    --ring: 186 100% 50%;
+  }
+
+  /* Dynamic Theme: Paper Academic Warmth */
+  [data-theme="paper"] {
+    --background: 40 33% 96%;
+    --foreground: 30 20% 15%;
+    --card: 40 40% 99%;
+    --primary: 25 80% 45%;
+    --border: 35 25% 85%;
+    --ring: 25 80% 45%;
+  }
+
+  /* Dynamic Theme: Midnight OLED High-Contrast */
+  [data-theme="midnight"] {
+    --background: 0 0% 0%;
+    --foreground: 0 0% 100%;
+    --card: 0 0% 5%;
+    --primary: 210 100% 50%;
+    --border: 0 0% 20%;
+    --ring: 0 0% 100%;
+  }
+
+  body {
+    font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display), var(--font-sans), sans-serif;
+  }
+}
+
+@layer utilities {
+  /* Architectural Dot-Matrix Background Texture */
+  .canvas-dot-grid {
+    background-image: radial-gradient(rgba(148, 163, 184, 0.22) 1.2px, transparent 1.2px);
+    background-size: 24px 24px;
+  }
+  .dark .canvas-dot-grid {
+    background-image: radial-gradient(rgba(148, 163, 184, 0.14) 1.2px, transparent 1.2px);
+    background-size: 24px 24px;
+  }
+
+  /* Tactile 3D Physical Buttons */
+  .btn-tactile-primary {
+    @apply bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-2xl border-b-4 border-emerald-800 active:border-b-0 active:translate-y-1 transition-all shadow-md shadow-emerald-700/20 select-none;
+  }
+  .btn-tactile-secondary {
+    @apply bg-white hover:bg-slate-50 text-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800 dark:text-slate-100 font-bold rounded-xl border border-slate-200 dark:border-slate-700 border-b-4 border-b-slate-300 dark:border-b-slate-800 active:border-b active:translate-y-0.5 transition-all select-none;
+  }
+  .btn-tactile-amber {
+    @apply bg-amber-500 hover:bg-amber-400 text-amber-950 font-bold rounded-2xl border-b-4 border-amber-700 active:border-b-0 active:translate-y-1 transition-all shadow-md shadow-amber-600/20 select-none;
+  }
+
+  /* 3D Card Flip Transforms */
+  .perspective-1000 {
+    perspective: 1000px;
+  }
+  .preserve-3d {
+    transform-style: preserve-3d;
+  }
+  .backface-hidden {
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+  .rotate-y-180 {
+    transform: rotateY(180deg);
+  }
+
+  /* Glassmorphism Classes */
+  .glass-card {
+    background: rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  /* Keyboard-First Focus Visible Style */
+  .keyboard-focus {
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background;
+  }
+
+  /* Number Counter Typography */
+  .counter-num {
+    font-family: var(--font-mono), monospace;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
+  }
+}
+
+/* 3D Stacked Deck Edge Effect */
+.deck-stack-layers {
+  position: relative;
+  isolation: isolate;
+}
+.deck-stack-layers::before {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: -6px;
+  height: 8px;
+  border-radius: 0 0 16px 16px;
+  background-color: #e2e8f0;
+  border: 1px solid #cbd5e1;
+  border-top: none;
+  z-index: -1;
+  pointer-events: none;
+}
+.dark .deck-stack-layers::before {
+  background-color: #1e293b;
+  border-color: #334155;
+}
+.deck-stack-layers::after {
+  content: "";
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: -11px;
+  height: 8px;
+  border-radius: 0 0 14px 14px;
+  background-color: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-top: none;
+  z-index: -2;
+  pointer-events: none;
+}
+.dark .deck-stack-layers::after {
+  background-color: #0f172a;
+  border-color: #1e293b;
+}
+
+/* Tactile Surface Card */
+.surface-card {
+  background-color: #ffffff;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.02);
+}
+.dark .surface-card {
+  background-color: #121826;
+  border: 1px solid rgba(30, 41, 59, 0.8);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}

@@ -1,0 +1,7 @@
+inbound:
+  - name: "Bypass ngrok browser warning"
+    actions:
+      - type: "add-headers"
+        config:
+          headers:
+            ngrok-skip-browser-warning: "true"
