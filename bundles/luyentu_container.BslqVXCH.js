@@ -1,0 +1,1 @@
+import{l as r,an as i,at as c,j as l,m,n as f}from"./index.DwCheb3X.js";const x=r(function(n,a){const{className:e,centerContent:s,...t}=i(n),o=c("Container",n);return l.jsx(m.div,{ref:a,className:f("chakra-container",e),...t,__css:{...o,...s&&{display:"flex",flexDirection:"column",alignItems:"center"}}})});x.displayName="Container";export{x as C};

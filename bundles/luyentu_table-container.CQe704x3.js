@@ -1,0 +1,1 @@
+import{l,j as c,m as n,n as i}from"./index.DwCheb3X.js";const w=l((a,o)=>{const{overflow:e,overflowX:r,className:s,...t}=a;return c.jsx(n.div,{ref:o,className:i("chakra-table__container",s),...t,__css:{display:"block",whiteSpace:"nowrap",WebkitOverflowScrolling:"touch",overflowX:e??r??"auto",overflowY:"hidden",maxWidth:"100%"}})});export{w as T};

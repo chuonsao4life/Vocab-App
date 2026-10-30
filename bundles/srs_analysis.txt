@@ -1,0 +1,255 @@
+=== Keyword: level5ReviewDays ===
+limit||20,categoryId:e.categoryId}}).then(cr("vocab")),updateSRS:(e,t=!0,n={})=>j.post("/progress/srs/update",{vocabularyId:e,isCorrect:t,...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),bulkUpdateSRS:(e,t={})=>j.post("/progress/srs/bulk-update",{updates:e,...typeof t.level5ReviewDays=="number"?{level5ReviewDays:t.level5ReviewDays}:{}}),setSRSLevel:(e,t,n={})=>j.patch("/progress/s
+
+=== Keyword: level5ReviewDays ===
+oryId}}).then(cr("vocab")),updateSRS:(e,t=!0,n={})=>j.post("/progress/srs/update",{vocabularyId:e,isCorrect:t,...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),bulkUpdateSRS:(e,t={})=>j.post("/progress/srs/bulk-update",{updates:e,...typeof t.level5ReviewDays=="number"?{level5ReviewDays:t.level5ReviewDays}:{}}),setSRSLevel:(e,t,n={})=>j.patch("/progress/srs/level",{vocabularyId:e,sr
+
+=== Keyword: level5ReviewDays ===
+ocab")),updateSRS:(e,t=!0,n={})=>j.post("/progress/srs/update",{vocabularyId:e,isCorrect:t,...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),bulkUpdateSRS:(e,t={})=>j.post("/progress/srs/bulk-update",{updates:e,...typeof t.level5ReviewDays=="number"?{level5ReviewDays:t.level5ReviewDays}:{}}),setSRSLevel:(e,t,n={})=>j.patch("/progress/srs/level",{vocabularyId:e,srsLevel:t,...typeof 
+
+=== Keyword: level5ReviewDays ===
+vel5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),bulkUpdateSRS:(e,t={})=>j.post("/progress/srs/bulk-update",{updates:e,...typeof t.level5ReviewDays=="number"?{level5ReviewDays:t.level5ReviewDays}:{}}),setSRSLevel:(e,t,n={})=>j.patch("/progress/srs/level",{vocabularyId:e,srsLevel:t,...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),getSRSSettings:()=>j.get("/progre
+
+=== Keyword: level5ReviewDays ===
+vel5ReviewDays:n.level5ReviewDays}:{}}),bulkUpdateSRS:(e,t={})=>j.post("/progress/srs/bulk-update",{updates:e,...typeof t.level5ReviewDays=="number"?{level5ReviewDays:t.level5ReviewDays}:{}}),setSRSLevel:(e,t,n={})=>j.patch("/progress/srs/level",{vocabularyId:e,srsLevel:t,...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),getSRSSettings:()=>j.get("/progress/srs/settings"),setSRSSett
+
+=== Keyword: level5ReviewDays ===
+vel5ReviewDays}:{}}),bulkUpdateSRS:(e,t={})=>j.post("/progress/srs/bulk-update",{updates:e,...typeof t.level5ReviewDays=="number"?{level5ReviewDays:t.level5ReviewDays}:{}}),setSRSLevel:(e,t,n={})=>j.patch("/progress/srs/level",{vocabularyId:e,srsLevel:t,...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),getSRSSettings:()=>j.get("/progress/srs/settings"),setSRSSettings:e=>j.put("/pro
+
+=== Keyword: level5ReviewDays ===
+ays=="number"?{level5ReviewDays:t.level5ReviewDays}:{}}),setSRSLevel:(e,t,n={})=>j.patch("/progress/srs/level",{vocabularyId:e,srsLevel:t,...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),getSRSSettings:()=>j.get("/progress/srs/settings"),setSRSSettings:e=>j.put("/progress/srs/settings",{level5ReviewDays:Number(e)||0}),recomputeSRSLevel5:e=>j.post("/progress/srs/recompute-level5",{
+
+=== Keyword: level5ReviewDays ===
+ays:t.level5ReviewDays}:{}}),setSRSLevel:(e,t,n={})=>j.patch("/progress/srs/level",{vocabularyId:e,srsLevel:t,...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),getSRSSettings:()=>j.get("/progress/srs/settings"),setSRSSettings:e=>j.put("/progress/srs/settings",{level5ReviewDays:Number(e)||0}),recomputeSRSLevel5:e=>j.post("/progress/srs/recompute-level5",{level5ReviewDays:Number(e)||
+
+=== Keyword: level5ReviewDays ===
+ays}:{}}),setSRSLevel:(e,t,n={})=>j.patch("/progress/srs/level",{vocabularyId:e,srsLevel:t,...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),getSRSSettings:()=>j.get("/progress/srs/settings"),setSRSSettings:e=>j.put("/progress/srs/settings",{level5ReviewDays:Number(e)||0}),recomputeSRSLevel5:e=>j.post("/progress/srs/recompute-level5",{level5ReviewDays:Number(e)||0}),getSRSCounts:()
+
+=== Keyword: level5ReviewDays ===
+mber"?{level5ReviewDays:n.level5ReviewDays}:{}}),getSRSSettings:()=>j.get("/progress/srs/settings"),setSRSSettings:e=>j.put("/progress/srs/settings",{level5ReviewDays:Number(e)||0}),recomputeSRSLevel5:e=>j.post("/progress/srs/recompute-level5",{level5ReviewDays:Number(e)||0}),getSRSCounts:()=>j.get("/progress/srs/counts"),getSRSWordList:e=>j.get("/progress/srs/words",{params:e}).then(cr("vocab"))},HJ={getUsage:()
+
+=== Keyword: level5ReviewDays ===
+gs"),setSRSSettings:e=>j.put("/progress/srs/settings",{level5ReviewDays:Number(e)||0}),recomputeSRSLevel5:e=>j.post("/progress/srs/recompute-level5",{level5ReviewDays:Number(e)||0}),getSRSCounts:()=>j.get("/progress/srs/counts"),getSRSWordList:e=>j.get("/progress/srs/words",{params:e}).then(cr("vocab"))},HJ={getUsage:()=>j.get("/ai/usage"),generateVocabulary:(e,t=null,n=null)=>{const r={text:e};return t&&(r.image
+
+=== Keyword: level5ReviewDays ===
+,updateSRSProgress:(e,t,n,r={})=>j.post(`/paths/${e}/srs/update`,{vocabularyId:t,isCorrect:n,...r.skipActivityLog?{skipActivityLog:!0}:{},...typeof r.level5ReviewDays=="number"?{level5ReviewDays:r.level5ReviewDays}:{}}),bulkUpdateSRSProgress:(e,t,n={})=>j.post(`/paths/${e}/srs/bulk-update`,{updates:t,...n.skipActivityLog?{skipActivityLog:!0}:{},...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5Revi
+
+=== Keyword: level5ReviewDays ===
+{})=>j.post(`/paths/${e}/srs/update`,{vocabularyId:t,isCorrect:n,...r.skipActivityLog?{skipActivityLog:!0}:{},...typeof r.level5ReviewDays=="number"?{level5ReviewDays:r.level5ReviewDays}:{}}),bulkUpdateSRSProgress:(e,t,n={})=>j.post(`/paths/${e}/srs/bulk-update`,{updates:t,...n.skipActivityLog?{skipActivityLog:!0}:{},...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),completeSRSSess
+
+=== Keyword: level5ReviewDays ===
+/${e}/srs/update`,{vocabularyId:t,isCorrect:n,...r.skipActivityLog?{skipActivityLog:!0}:{},...typeof r.level5ReviewDays=="number"?{level5ReviewDays:r.level5ReviewDays}:{}}),bulkUpdateSRSProgress:(e,t,n={})=>j.post(`/paths/${e}/srs/bulk-update`,{updates:t,...n.skipActivityLog?{skipActivityLog:!0}:{},...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),completeSRSSession:(e,t)=>j.post(`
+
+=== Keyword: level5ReviewDays ===
+Days}:{}}),bulkUpdateSRSProgress:(e,t,n={})=>j.post(`/paths/${e}/srs/bulk-update`,{updates:t,...n.skipActivityLog?{skipActivityLog:!0}:{},...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),completeSRSSession:(e,t)=>j.post(`/paths/${e}/srs/complete`,t),setSRSLevel:(e,t,n,r={})=>j.patch(`/paths/${e}/srs/level`,{vocabularyId:t,srsLevel:n,...r.skipActivityLog?{skipActivityLog:!0}:{},...
+
+=== Keyword: level5ReviewDays ===
+ress:(e,t,n={})=>j.post(`/paths/${e}/srs/bulk-update`,{updates:t,...n.skipActivityLog?{skipActivityLog:!0}:{},...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),completeSRSSession:(e,t)=>j.post(`/paths/${e}/srs/complete`,t),setSRSLevel:(e,t,n,r={})=>j.patch(`/paths/${e}/srs/level`,{vocabularyId:t,srsLevel:n,...r.skipActivityLog?{skipActivityLog:!0}:{},...typeof r.level5ReviewDays=="
+
+=== Keyword: level5ReviewDays ===
+post(`/paths/${e}/srs/bulk-update`,{updates:t,...n.skipActivityLog?{skipActivityLog:!0}:{},...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),completeSRSSession:(e,t)=>j.post(`/paths/${e}/srs/complete`,t),setSRSLevel:(e,t,n,r={})=>j.patch(`/paths/${e}/srs/level`,{vocabularyId:t,srsLevel:n,...r.skipActivityLog?{skipActivityLog:!0}:{},...typeof r.level5ReviewDays=="number"?{level5Revi
+
+=== Keyword: level5ReviewDays ===
+ete`,t),setSRSLevel:(e,t,n,r={})=>j.patch(`/paths/${e}/srs/level`,{vocabularyId:t,srsLevel:n,...r.skipActivityLog?{skipActivityLog:!0}:{},...typeof r.level5ReviewDays=="number"?{level5ReviewDays:r.level5ReviewDays}:{}}),recomputeSRSLevel5:(e,t)=>j.post(`/paths/${e}/srs/recompute-level5`,{level5ReviewDays:Number(t)||0})},Ay={getVoices:()=>j.get("/api/speech/voices"),setVoice:e=>j.put("/api/speech/voice",{voice:e})
+
+=== Keyword: level5ReviewDays ===
+={})=>j.patch(`/paths/${e}/srs/level`,{vocabularyId:t,srsLevel:n,...r.skipActivityLog?{skipActivityLog:!0}:{},...typeof r.level5ReviewDays=="number"?{level5ReviewDays:r.level5ReviewDays}:{}}),recomputeSRSLevel5:(e,t)=>j.post(`/paths/${e}/srs/recompute-level5`,{level5ReviewDays:Number(t)||0})},Ay={getVoices:()=>j.get("/api/speech/voices"),setVoice:e=>j.put("/api/speech/voice",{voice:e}),lookup:e=>j.post("/api/spee
+
+=== Keyword: level5ReviewDays ===
+hs/${e}/srs/level`,{vocabularyId:t,srsLevel:n,...r.skipActivityLog?{skipActivityLog:!0}:{},...typeof r.level5ReviewDays=="number"?{level5ReviewDays:r.level5ReviewDays}:{}}),recomputeSRSLevel5:(e,t)=>j.post(`/paths/${e}/srs/recompute-level5`,{level5ReviewDays:Number(t)||0})},Ay={getVoices:()=>j.get("/api/speech/voices"),setVoice:e=>j.put("/api/speech/voice",{voice:e}),lookup:e=>j.post("/api/speech/lookup",e)},Q4=O
+
+=== Keyword: level5ReviewDays ===
+..typeof r.level5ReviewDays=="number"?{level5ReviewDays:r.level5ReviewDays}:{}}),recomputeSRSLevel5:(e,t)=>j.post(`/paths/${e}/srs/recompute-level5`,{level5ReviewDays:Number(t)||0})},Ay={getVoices:()=>j.get("/api/speech/voices"),setVoice:e=>j.put("/api/speech/voice",{voice:e}),lookup:e=>j.post("/api/speech/lookup",e)},Q4=Object.freeze(Object.defineProperty({__proto__:null,API_BASE_URL:za,OPTIONAL_LOOKUP_TIMEOUT_M
+
+=== Keyword: SRSLevel ===
+pdateSRS:(e,t={})=>j.post("/progress/srs/bulk-update",{updates:e,...typeof t.level5ReviewDays=="number"?{level5ReviewDays:t.level5ReviewDays}:{}}),setSRSLevel:(e,t,n={})=>j.patch("/progress/srs/level",{vocabularyId:e,srsLevel:t,...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),getSRSSettings:()=>j.get("/progress/srs/settings"),setSRSSettings:e=>j.put("/progress/srs/settings
+
+=== Keyword: srsLevel ===
+.typeof t.level5ReviewDays=="number"?{level5ReviewDays:t.level5ReviewDays}:{}}),setSRSLevel:(e,t,n={})=>j.patch("/progress/srs/level",{vocabularyId:e,srsLevel:t,...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),getSRSSettings:()=>j.get("/progress/srs/settings"),setSRSSettings:e=>j.put("/progress/srs/settings",{level5ReviewDays:Number(e)||0}),recomputeSRSLevel5:e=>j.post("/p
+
+=== Keyword: SRSLevel ===
+s}:{}}),getSRSSettings:()=>j.get("/progress/srs/settings"),setSRSSettings:e=>j.put("/progress/srs/settings",{level5ReviewDays:Number(e)||0}),recomputeSRSLevel5:e=>j.post("/progress/srs/recompute-level5",{level5ReviewDays:Number(e)||0}),getSRSCounts:()=>j.get("/progress/srs/counts"),getSRSWordList:e=>j.get("/progress/srs/words",{params:e}).then(cr("vocab"))},HJ={getUsage:()=>j.get("/ai/usage"),generateVoca
+
+=== Keyword: SRSLevel ===
+},...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),completeSRSSession:(e,t)=>j.post(`/paths/${e}/srs/complete`,t),setSRSLevel:(e,t,n,r={})=>j.patch(`/paths/${e}/srs/level`,{vocabularyId:t,srsLevel:n,...r.skipActivityLog?{skipActivityLog:!0}:{},...typeof r.level5ReviewDays=="number"?{level5ReviewDays:r.level5ReviewDays}:{}}),recomputeSRSLevel5:(e,t)=>j.post(`/paths/${e}/srs
+
+=== Keyword: srsLevel ===
+ewDays}:{}}),completeSRSSession:(e,t)=>j.post(`/paths/${e}/srs/complete`,t),setSRSLevel:(e,t,n,r={})=>j.patch(`/paths/${e}/srs/level`,{vocabularyId:t,srsLevel:n,...r.skipActivityLog?{skipActivityLog:!0}:{},...typeof r.level5ReviewDays=="number"?{level5ReviewDays:r.level5ReviewDays}:{}}),recomputeSRSLevel5:(e,t)=>j.post(`/paths/${e}/srs/recompute-level5`,{level5ReviewDays:Number(t)||0})},Ay={getVoices:()=>
+
+=== Keyword: SRSLevel ===
+:t,srsLevel:n,...r.skipActivityLog?{skipActivityLog:!0}:{},...typeof r.level5ReviewDays=="number"?{level5ReviewDays:r.level5ReviewDays}:{}}),recomputeSRSLevel5:(e,t)=>j.post(`/paths/${e}/srs/recompute-level5`,{level5ReviewDays:Number(t)||0})},Ay={getVoices:()=>j.get("/api/speech/voices"),setVoice:e=>j.put("/api/speech/voice",{voice:e}),lookup:e=>j.post("/api/speech/lookup",e)},Q4=Object.freeze(Object.defi
+
+=== Keyword: Interval ===
+ible")return;const ae=eo(),Y=w.current;!(Y.day!==ae)&&(K||Date.now()-Y.at<Gee)||(w.current={at:Date.now(),day:ae},S(),C(),_())},U=()=>I(),H=window.setInterval(()=>I({dayChangeOnly:!0}),qee);return document.addEventListener("visibilitychange",U),window.addEventListener("focus",U),()=>{window.clearInterval(H),document.removeEventListener("visibilitychange",U),window.removeEventListener("focus",U)}},[t,S,C,_
+
+=== Keyword: Interval ===
+setInterval(()=>I({dayChangeOnly:!0}),qee);return document.addEventListener("visibilitychange",U),window.addEventListener("focus",U),()=>{window.clearInterval(H),document.removeEventListener("visibilitychange",U),window.removeEventListener("focus",U)}},[t,S,C,_]),p.useEffect(()=>{const I=ae=>{const Y=Number(ae?.detail?.coins);if(Number.isFinite(Y)){o(Y);return}S()},U=ae=>{const Y=ae?.detail?.calendar;if(Y
+
+=== Keyword: Interval ===
+l<0?null:{days:l,seconds:Kee()}}const s=()=>{t(localStorage.getItem("examTargetDate"))};window.addEventListener("examDateUpdate",s),r(i());const a=setInterval(()=>{r(i())},1e3);return()=>{window.removeEventListener("examDateUpdate",s),clearInterval(a)}},[e]),!n)return null;const o=({value:i,label:s,wide:a})=>f.jsxs(hn,{spacing:0,align:"center",children:[f.jsx(ye,{minW:a?"44px":"30px",h:"26px",px:"4px",bg:
+
+=== Keyword: Interval ===
+ndow.addEventListener("examDateUpdate",s),r(i());const a=setInterval(()=>{r(i())},1e3);return()=>{window.removeEventListener("examDateUpdate",s),clearInterval(a)}},[e]),!n)return null;const o=({value:i,label:s,wide:a})=>f.jsxs(hn,{spacing:0,align:"center",children:[f.jsx(ye,{minW:a?"44px":"30px",h:"26px",px:"4px",bg:"rgba(124, 58, 237, 0.12)",borderRadius:"md",display:"flex",alignItems:"center",justifyCon
+
+=== Keyword: Srs ===
+803etu9.js","assets/FolderCard.DifDFWGz.css","assets/radio.QLzZjJA2.js","assets/Categories.CvrGoD56.css","assets/Practice.BqcUMqGZ.js","assets/roadmapSrsStart.DwZNskhA.js","assets/divider.D2gXMCfU.js","assets/payosCheckout.BcLRCpsI.js","assets/payosCheckout.Y21MNmZW.css","assets/aiLimits.r21eA_M9.js","assets/roadmapSrsStart.s7ZYrwuD.css","assets/GameResultScreen.hNHpK1i-.js","assets/Shop.CXgd5rwL.js"
+
+=== Keyword: Srs ===
+.js","assets/divider.D2gXMCfU.js","assets/payosCheckout.BcLRCpsI.js","assets/payosCheckout.Y21MNmZW.css","assets/aiLimits.r21eA_M9.js","assets/roadmapSrsStart.s7ZYrwuD.css","assets/GameResultScreen.hNHpK1i-.js","assets/Shop.CXgd5rwL.js","assets/Leaderboard.Cw87Yhba.js","assets/ActivityCalendar.ofmrKMpS.js","assets/button-group.C1x_6SEY.js","assets/Classes.BwnBmeFU.js","assets/Roadmap.BgLMdwzY.js","as
+
+=== Keyword: SRS ===
+n t&&(n.userId=t),j.get("/activity/leaderboard/top",{params:n})},getActivityLeaderboard:(e=200)=>j.get("/activity/leaderboard",{params:{limit:e}}),getSRSWords:(e={})=>j.get("/progress/srs/candidates",{params:{limit:e.limit||20,categoryId:e.categoryId}}).then(cr("vocab")),updateSRS:(e,t=!0,n={})=>j.post("/progress/srs/update",{vocabularyId:e,isCorrect:t,...typeof n.level5ReviewDays=="number"?{level5Re
+
+=== Keyword: srs ===
+/leaderboard/top",{params:n})},getActivityLeaderboard:(e=200)=>j.get("/activity/leaderboard",{params:{limit:e}}),getSRSWords:(e={})=>j.get("/progress/srs/candidates",{params:{limit:e.limit||20,categoryId:e.categoryId}}).then(cr("vocab")),updateSRS:(e,t=!0,n={})=>j.post("/progress/srs/update",{vocabularyId:e,isCorrect:t,...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),
+
+=== Keyword: SRS ===
+params:{limit:e}}),getSRSWords:(e={})=>j.get("/progress/srs/candidates",{params:{limit:e.limit||20,categoryId:e.categoryId}}).then(cr("vocab")),updateSRS:(e,t=!0,n={})=>j.post("/progress/srs/update",{vocabularyId:e,isCorrect:t,...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),bulkUpdateSRS:(e,t={})=>j.post("/progress/srs/bulk-update",{updates:e,...typeof t.level5Review
+
+=== Keyword: srs ===
+=>j.get("/progress/srs/candidates",{params:{limit:e.limit||20,categoryId:e.categoryId}}).then(cr("vocab")),updateSRS:(e,t=!0,n={})=>j.post("/progress/srs/update",{vocabularyId:e,isCorrect:t,...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),bulkUpdateSRS:(e,t={})=>j.post("/progress/srs/bulk-update",{updates:e,...typeof t.level5ReviewDays=="number"?{level5ReviewDays:t.le
+
+=== Keyword: SRS ===
+j.post("/progress/srs/update",{vocabularyId:e,isCorrect:t,...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),bulkUpdateSRS:(e,t={})=>j.post("/progress/srs/bulk-update",{updates:e,...typeof t.level5ReviewDays=="number"?{level5ReviewDays:t.level5ReviewDays}:{}}),setSRSLevel:(e,t,n={})=>j.patch("/progress/srs/level",{vocabularyId:e,srsLevel:t,...typeof n.level5ReviewDays==
+
+=== Keyword: srs ===
+ocabularyId:e,isCorrect:t,...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),bulkUpdateSRS:(e,t={})=>j.post("/progress/srs/bulk-update",{updates:e,...typeof t.level5ReviewDays=="number"?{level5ReviewDays:t.level5ReviewDays}:{}}),setSRSLevel:(e,t,n={})=>j.patch("/progress/srs/level",{vocabularyId:e,srsLevel:t,...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.lev
+
+=== Keyword: SRS ===
+pdateSRS:(e,t={})=>j.post("/progress/srs/bulk-update",{updates:e,...typeof t.level5ReviewDays=="number"?{level5ReviewDays:t.level5ReviewDays}:{}}),setSRSLevel:(e,t,n={})=>j.patch("/progress/srs/level",{vocabularyId:e,srsLevel:t,...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),getSRSSettings:()=>j.get("/progress/srs/settings"),setSRSSettings:e=>j.put("/progress/srs/set
+
+=== Keyword: srs ===
+/bulk-update",{updates:e,...typeof t.level5ReviewDays=="number"?{level5ReviewDays:t.level5ReviewDays}:{}}),setSRSLevel:(e,t,n={})=>j.patch("/progress/srs/level",{vocabularyId:e,srsLevel:t,...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),getSRSSettings:()=>j.get("/progress/srs/settings"),setSRSSettings:e=>j.put("/progress/srs/settings",{level5ReviewDays:Number(e)||0}),
+
+=== Keyword: srs ===
+.typeof t.level5ReviewDays=="number"?{level5ReviewDays:t.level5ReviewDays}:{}}),setSRSLevel:(e,t,n={})=>j.patch("/progress/srs/level",{vocabularyId:e,srsLevel:t,...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),getSRSSettings:()=>j.get("/progress/srs/settings"),setSRSSettings:e=>j.put("/progress/srs/settings",{level5ReviewDays:Number(e)||0}),recomputeSRSLevel5:e=>j.pos
+
+=== Keyword: SRS ===
+,n={})=>j.patch("/progress/srs/level",{vocabularyId:e,srsLevel:t,...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),getSRSSettings:()=>j.get("/progress/srs/settings"),setSRSSettings:e=>j.put("/progress/srs/settings",{level5ReviewDays:Number(e)||0}),recomputeSRSLevel5:e=>j.post("/progress/srs/recompute-level5",{level5ReviewDays:Number(e)||0}),getSRSCounts:()=>j.get("/pro
+
+=== Keyword: srs ===
+vel",{vocabularyId:e,srsLevel:t,...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),getSRSSettings:()=>j.get("/progress/srs/settings"),setSRSSettings:e=>j.put("/progress/srs/settings",{level5ReviewDays:Number(e)||0}),recomputeSRSLevel5:e=>j.post("/progress/srs/recompute-level5",{level5ReviewDays:Number(e)||0}),getSRSCounts:()=>j.get("/progress/srs/counts"),getSRSWordList
+
+=== Keyword: SRS ===
+:e,srsLevel:t,...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),getSRSSettings:()=>j.get("/progress/srs/settings"),setSRSSettings:e=>j.put("/progress/srs/settings",{level5ReviewDays:Number(e)||0}),recomputeSRSLevel5:e=>j.post("/progress/srs/recompute-level5",{level5ReviewDays:Number(e)||0}),getSRSCounts:()=>j.get("/progress/srs/counts"),getSRSWordList:e=>j.get("/progre
+
+=== Keyword: srs ===
+ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),getSRSSettings:()=>j.get("/progress/srs/settings"),setSRSSettings:e=>j.put("/progress/srs/settings",{level5ReviewDays:Number(e)||0}),recomputeSRSLevel5:e=>j.post("/progress/srs/recompute-level5",{level5ReviewDays:Number(e)||0}),getSRSCounts:()=>j.get("/progress/srs/counts"),getSRSWordList:e=>j.get("/progress/srs/words",{params:e}).then(c
+
+=== Keyword: SRS ===
+s}:{}}),getSRSSettings:()=>j.get("/progress/srs/settings"),setSRSSettings:e=>j.put("/progress/srs/settings",{level5ReviewDays:Number(e)||0}),recomputeSRSLevel5:e=>j.post("/progress/srs/recompute-level5",{level5ReviewDays:Number(e)||0}),getSRSCounts:()=>j.get("/progress/srs/counts"),getSRSWordList:e=>j.get("/progress/srs/words",{params:e}).then(cr("vocab"))},HJ={getUsage:()=>j.get("/ai/usage"),generat
+
+=== Keyword: srs ===
+t("/progress/srs/settings"),setSRSSettings:e=>j.put("/progress/srs/settings",{level5ReviewDays:Number(e)||0}),recomputeSRSLevel5:e=>j.post("/progress/srs/recompute-level5",{level5ReviewDays:Number(e)||0}),getSRSCounts:()=>j.get("/progress/srs/counts"),getSRSWordList:e=>j.get("/progress/srs/words",{params:e}).then(cr("vocab"))},HJ={getUsage:()=>j.get("/ai/usage"),generateVocabulary:(e,t=null,n=null)=>
+
+=== Keyword: SRS ===
+ress/srs/settings",{level5ReviewDays:Number(e)||0}),recomputeSRSLevel5:e=>j.post("/progress/srs/recompute-level5",{level5ReviewDays:Number(e)||0}),getSRSCounts:()=>j.get("/progress/srs/counts"),getSRSWordList:e=>j.get("/progress/srs/words",{params:e}).then(cr("vocab"))},HJ={getUsage:()=>j.get("/ai/usage"),generateVocabulary:(e,t=null,n=null)=>{const r={text:e};return t&&(r.image=t,r.mimeType=n||"imag
+
+=== Keyword: srs ===
+wDays:Number(e)||0}),recomputeSRSLevel5:e=>j.post("/progress/srs/recompute-level5",{level5ReviewDays:Number(e)||0}),getSRSCounts:()=>j.get("/progress/srs/counts"),getSRSWordList:e=>j.get("/progress/srs/words",{params:e}).then(cr("vocab"))},HJ={getUsage:()=>j.get("/ai/usage"),generateVocabulary:(e,t=null,n=null)=>{const r={text:e};return t&&(r.image=t,r.mimeType=n||"image/jpeg"),j.post("/ai/generate-v
+
+=== Keyword: SRS ===
+|0}),recomputeSRSLevel5:e=>j.post("/progress/srs/recompute-level5",{level5ReviewDays:Number(e)||0}),getSRSCounts:()=>j.get("/progress/srs/counts"),getSRSWordList:e=>j.get("/progress/srs/words",{params:e}).then(cr("vocab"))},HJ={getUsage:()=>j.get("/ai/usage"),generateVocabulary:(e,t=null,n=null)=>{const r={text:e};return t&&(r.image=t,r.mimeType=n||"image/jpeg"),j.post("/ai/generate-vocabulary",r)},s
+
+=== Keyword: srs ===
+t("/progress/srs/recompute-level5",{level5ReviewDays:Number(e)||0}),getSRSCounts:()=>j.get("/progress/srs/counts"),getSRSWordList:e=>j.get("/progress/srs/words",{params:e}).then(cr("vocab"))},HJ={getUsage:()=>j.get("/ai/usage"),generateVocabulary:(e,t=null,n=null)=>{const r={text:e};return t&&(r.image=t,r.mimeType=n||"image/jpeg"),j.post("/ai/generate-vocabulary",r)},scoreSentence:e=>j.post("/ai/scor
+
+=== Keyword: SRS ===
+ocabularies:e=>QJ(`${ZJ()}:${e}`,()=>JJ(e)),recordWordSetStudy:(e,t={})=>j.post(`/word-sets/${e}/study`,t.skipActivityLog?{skipActivityLog:!0}:{}),getSRSOverview:e=>j.get(`/paths/${e}/srs/overview`),getSRSCandidates:async(e,t=20)=>{const n=typeof t=="object"?t:{limit:t},r=await j.get(`/paths/${e}/srs/candidates`,{params:n});return r.data?.candidates?.[0]?.vocabulary?._enc&&(r.data.candidates=await Sk
+
+=== Keyword: srs ===
+)=>JJ(e)),recordWordSetStudy:(e,t={})=>j.post(`/word-sets/${e}/study`,t.skipActivityLog?{skipActivityLog:!0}:{}),getSRSOverview:e=>j.get(`/paths/${e}/srs/overview`),getSRSCandidates:async(e,t=20)=>{const n=typeof t=="object"?t:{limit:t},r=await j.get(`/paths/${e}/srs/candidates`,{params:n});return r.data?.candidates?.[0]?.vocabulary?._enc&&(r.data.candidates=await Sk(r.data.candidates)),cr("path")(r)
+
+=== Keyword: SRS ===
+rdSetStudy:(e,t={})=>j.post(`/word-sets/${e}/study`,t.skipActivityLog?{skipActivityLog:!0}:{}),getSRSOverview:e=>j.get(`/paths/${e}/srs/overview`),getSRSCandidates:async(e,t=20)=>{const n=typeof t=="object"?t:{limit:t},r=await j.get(`/paths/${e}/srs/candidates`,{params:n});return r.data?.candidates?.[0]?.vocabulary?._enc&&(r.data.candidates=await Sk(r.data.candidates)),cr("path")(r)},getSRSWordList:a
+
+=== Keyword: srs ===
+etSRSOverview:e=>j.get(`/paths/${e}/srs/overview`),getSRSCandidates:async(e,t=20)=>{const n=typeof t=="object"?t:{limit:t},r=await j.get(`/paths/${e}/srs/candidates`,{params:n});return r.data?.candidates?.[0]?.vocabulary?._enc&&(r.data.candidates=await Sk(r.data.candidates)),cr("path")(r)},getSRSWordList:async(e,t={})=>{const n=await j.get(`/paths/${e}/srs/words`,{params:t});return n.data?.data?.[0]?
+
+=== Keyword: SRS ===
+/${e}/srs/candidates`,{params:n});return r.data?.candidates?.[0]?.vocabulary?._enc&&(r.data.candidates=await Sk(r.data.candidates)),cr("path")(r)},getSRSWordList:async(e,t={})=>{const n=await j.get(`/paths/${e}/srs/words`,{params:t});return n.data?.data?.[0]?.vocabulary?._enc&&(n.data.data=await Sk(n.data.data)),cr("path")(n)},updateSRSProgress:(e,t,n,r={})=>j.post(`/paths/${e}/srs/update`,{vocabular
+
+=== Keyword: srs ===
+[0]?.vocabulary?._enc&&(r.data.candidates=await Sk(r.data.candidates)),cr("path")(r)},getSRSWordList:async(e,t={})=>{const n=await j.get(`/paths/${e}/srs/words`,{params:t});return n.data?.data?.[0]?.vocabulary?._enc&&(n.data.data=await Sk(n.data.data)),cr("path")(n)},updateSRSProgress:(e,t,n,r={})=>j.post(`/paths/${e}/srs/update`,{vocabularyId:t,isCorrect:n,...r.skipActivityLog?{skipActivityLog:!0}:{
+
+=== Keyword: SRS ===
+=await j.get(`/paths/${e}/srs/words`,{params:t});return n.data?.data?.[0]?.vocabulary?._enc&&(n.data.data=await Sk(n.data.data)),cr("path")(n)},updateSRSProgress:(e,t,n,r={})=>j.post(`/paths/${e}/srs/update`,{vocabularyId:t,isCorrect:n,...r.skipActivityLog?{skipActivityLog:!0}:{},...typeof r.level5ReviewDays=="number"?{level5ReviewDays:r.level5ReviewDays}:{}}),bulkUpdateSRSProgress:(e,t,n={})=>j.post
+
+=== Keyword: srs ===
+});return n.data?.data?.[0]?.vocabulary?._enc&&(n.data.data=await Sk(n.data.data)),cr("path")(n)},updateSRSProgress:(e,t,n,r={})=>j.post(`/paths/${e}/srs/update`,{vocabularyId:t,isCorrect:n,...r.skipActivityLog?{skipActivityLog:!0}:{},...typeof r.level5ReviewDays=="number"?{level5ReviewDays:r.level5ReviewDays}:{}}),bulkUpdateSRSProgress:(e,t,n={})=>j.post(`/paths/${e}/srs/bulk-update`,{updates:t,...n
+
+=== Keyword: SRS ===
+,isCorrect:n,...r.skipActivityLog?{skipActivityLog:!0}:{},...typeof r.level5ReviewDays=="number"?{level5ReviewDays:r.level5ReviewDays}:{}}),bulkUpdateSRSProgress:(e,t,n={})=>j.post(`/paths/${e}/srs/bulk-update`,{updates:t,...n.skipActivityLog?{skipActivityLog:!0}:{},...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),completeSRSSession:(e,t)=>j.post(`/paths/${e}/srs/comp
+
+=== Keyword: srs ===
+ityLog:!0}:{},...typeof r.level5ReviewDays=="number"?{level5ReviewDays:r.level5ReviewDays}:{}}),bulkUpdateSRSProgress:(e,t,n={})=>j.post(`/paths/${e}/srs/bulk-update`,{updates:t,...n.skipActivityLog?{skipActivityLog:!0}:{},...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),completeSRSSession:(e,t)=>j.post(`/paths/${e}/srs/complete`,t),setSRSLevel:(e,t,n,r={})=>j.patch(`
+
+=== Keyword: SRS ===
+te`,{updates:t,...n.skipActivityLog?{skipActivityLog:!0}:{},...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),completeSRSSession:(e,t)=>j.post(`/paths/${e}/srs/complete`,t),setSRSLevel:(e,t,n,r={})=>j.patch(`/paths/${e}/srs/level`,{vocabularyId:t,srsLevel:n,...r.skipActivityLog?{skipActivityLog:!0}:{},...typeof r.level5ReviewDays=="number"?{level5ReviewDays:r.level5Rev
+
+=== Keyword: srs ===
+kipActivityLog:!0}:{},...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),completeSRSSession:(e,t)=>j.post(`/paths/${e}/srs/complete`,t),setSRSLevel:(e,t,n,r={})=>j.patch(`/paths/${e}/srs/level`,{vocabularyId:t,srsLevel:n,...r.skipActivityLog?{skipActivityLog:!0}:{},...typeof r.level5ReviewDays=="number"?{level5ReviewDays:r.level5ReviewDays}:{}}),recomputeSRSLevel5:(e,t)
+
+=== Keyword: SRS ===
+},...typeof n.level5ReviewDays=="number"?{level5ReviewDays:n.level5ReviewDays}:{}}),completeSRSSession:(e,t)=>j.post(`/paths/${e}/srs/complete`,t),setSRSLevel:(e,t,n,r={})=>j.patch(`/paths/${e}/srs/level`,{vocabularyId:t,srsLevel:n,...r.skipActivityLog?{skipActivityLog:!0}:{},...typeof r.level5ReviewDays=="number"?{level5ReviewDays:r.level5ReviewDays}:{}}),recomputeSRSLevel5:(e,t)=>j.post(`/paths/${e
+
+=== Keyword: srs ===
+vel5ReviewDays:n.level5ReviewDays}:{}}),completeSRSSession:(e,t)=>j.post(`/paths/${e}/srs/complete`,t),setSRSLevel:(e,t,n,r={})=>j.patch(`/paths/${e}/srs/level`,{vocabularyId:t,srsLevel:n,...r.skipActivityLog?{skipActivityLog:!0}:{},...typeof r.level5ReviewDays=="number"?{level5ReviewDays:r.level5ReviewDays}:{}}),recomputeSRSLevel5:(e,t)=>j.post(`/paths/${e}/srs/recompute-level5`,{level5ReviewDays:Nu
+
+=== Keyword: srs ===
+ewDays}:{}}),completeSRSSession:(e,t)=>j.post(`/paths/${e}/srs/complete`,t),setSRSLevel:(e,t,n,r={})=>j.patch(`/paths/${e}/srs/level`,{vocabularyId:t,srsLevel:n,...r.skipActivityLog?{skipActivityLog:!0}:{},...typeof r.level5ReviewDays=="number"?{level5ReviewDays:r.level5ReviewDays}:{}}),recomputeSRSLevel5:(e,t)=>j.post(`/paths/${e}/srs/recompute-level5`,{level5ReviewDays:Number(t)||0})},Ay={getVoices
+
+=== Keyword: SRS ===
+:t,srsLevel:n,...r.skipActivityLog?{skipActivityLog:!0}:{},...typeof r.level5ReviewDays=="number"?{level5ReviewDays:r.level5ReviewDays}:{}}),recomputeSRSLevel5:(e,t)=>j.post(`/paths/${e}/srs/recompute-level5`,{level5ReviewDays:Number(t)||0})},Ay={getVoices:()=>j.get("/api/speech/voices"),setVoice:e=>j.put("/api/speech/voice",{voice:e}),lookup:e=>j.post("/api/speech/lookup",e)},Q4=Object.freeze(Object
+
+=== Keyword: srs ===
+kipActivityLog:!0}:{},...typeof r.level5ReviewDays=="number"?{level5ReviewDays:r.level5ReviewDays}:{}}),recomputeSRSLevel5:(e,t)=>j.post(`/paths/${e}/srs/recompute-level5`,{level5ReviewDays:Number(t)||0})},Ay={getVoices:()=>j.get("/api/speech/voices"),setVoice:e=>j.put("/api/speech/voice",{voice:e}),lookup:e=>j.post("/api/speech/lookup",e)},Q4=Object.freeze(Object.defineProperty({__proto__:null,API_B
+
+=== Keyword: SRS ===
+{correct:n,total:n+r}}return Array.isArray(t)?{correct:t.filter(n=>n?.correct).length,total:t.length}:{correct:0,total:0}},Lb=({gameType:e,source:t,isSRS:n,wordCount:r})=>({game_type:e,game_source:t||"unknown",is_srs:!!n,...Number.isFinite(r)?{word_count:r}:{}}),Hie=({gameType:e,source:t,isSRS:n,wordCount:r})=>{Br("game_start",Lb({gameType:e,source:t,isSRS:n,wordCount:r})),bp("game_type",e)},Kie=({ga
+
+=== Keyword: srs ===
+(n=>n?.correct).length,total:t.length}:{correct:0,total:0}},Lb=({gameType:e,source:t,isSRS:n,wordCount:r})=>({game_type:e,game_source:t||"unknown",is_srs:!!n,...Number.isFinite(r)?{word_count:r}:{}}),Hie=({gameType:e,source:t,isSRS:n,wordCount:r})=>{Br("game_start",Lb({gameType:e,source:t,isSRS:n,wordCount:r})),bp("game_type",e)},Kie=({gameType:e,source:t,isSRS:n,correct:r,total:o})=>{Br("game_comple
+
+=== Keyword: SRS ===
+urce:t,isSRS:n,wordCount:r})=>({game_type:e,game_source:t||"unknown",is_srs:!!n,...Number.isFinite(r)?{word_count:r}:{}}),Hie=({gameType:e,source:t,isSRS:n,wordCount:r})=>{Br("game_start",Lb({gameType:e,source:t,isSRS:n,wordCount:r})),bp("game_type",e)},Kie=({gameType:e,source:t,isSRS:n,correct:r,total:o})=>{Br("game_complete",{...Lb({gameType:e,source:t,isSRS:n,wordCount:o}),correct_count:r,accuracy
+
+=== Keyword: SRS ===
+own",is_srs:!!n,...Number.isFinite(r)?{word_count:r}:{}}),Hie=({gameType:e,source:t,isSRS:n,wordCount:r})=>{Br("game_start",Lb({gameType:e,source:t,isSRS:n,wordCount:r})),bp("game_type",e)},Kie=({gameType:e,source:t,isSRS:n,correct:r,total:o})=>{Br("game_complete",{...Lb({gameType:e,source:t,isSRS:n,wordCount:o}),correct_count:r,accuracy:o>0?Math.round(r/o*100):0})},Gie=({gameType:e,source:t,isSRS:n}
+
+=== Keyword: SRS ===
+Type:e,source:t,isSRS:n,wordCount:r})=>{Br("game_start",Lb({gameType:e,source:t,isSRS:n,wordCount:r})),bp("game_type",e)},Kie=({gameType:e,source:t,isSRS:n,correct:r,total:o})=>{Br("game_complete",{...Lb({gameType:e,source:t,isSRS:n,wordCount:o}),correct_count:r,accuracy:o>0?Math.round(r/o*100):0})},Gie=({gameType:e,source:t,isSRS:n})=>{Br("game_quit",Lb({gameType:e,source:t,isSRS:n})),bp("game_quit"
+
+=== Keyword: SRS ===
+:t,isSRS:n,wordCount:r})),bp("game_type",e)},Kie=({gameType:e,source:t,isSRS:n,correct:r,total:o})=>{Br("game_complete",{...Lb({gameType:e,source:t,isSRS:n,wordCount:o}),correct_count:r,accuracy:o>0?Math.round(r/o*100):0})},Gie=({gameType:e,source:t,isSRS:n})=>{Br("game_quit",Lb({gameType:e,source:t,isSRS:n})),bp("game_quit",e)},Ob="pendingAcquisition",vo={source:64,medium:64,campaign:128,content:128
+
+=== Keyword: SRS ===
+r("game_complete",{...Lb({gameType:e,source:t,isSRS:n,wordCount:o}),correct_count:r,accuracy:o>0?Math.round(r/o*100):0})},Gie=({gameType:e,source:t,isSRS:n})=>{Br("game_quit",Lb({gameType:e,source:t,isSRS:n})),bp("game_quit",e)},Ob="pendingAcquisition",vo={source:64,medium:64,campaign:128,content:128,term:128,clickId:255,referrer:2048,landingPage:2048},hee=6*60*60*1e3,pee=7*24*60*60*1e3,mee=["luyentu
+
+=== Keyword: SRS ===
+:n,wordCount:o}),correct_count:r,accuracy:o>0?Math.round(r/o*100):0})},Gie=({gameType:e,source:t,isSRS:n})=>{Br("game_quit",Lb({gameType:e,source:t,isSRS:n})),bp("game_quit",e)},Ob="pendingAcquisition",vo={source:64,medium:64,campaign:128,content:128,term:128,clickId:255,referrer:2048,landingPage:2048},hee=6*60*60*1e3,pee=7*24*60*60*1e3,mee=["luyentu.com","www.luyentu.com","localhost","127.0.0.1"],ge
+
+=== Keyword: SRS ===
+rn h(U),U}catch(I){return console.error("Failed to fetch inventory:",I),[]}},[t]),_=p.useCallback(async()=>{if(!t)return null;try{const I=await Py.getSRSCounts(),U=I.data?.data||I.data||null;return v(U),U}catch(I){return console.error("Failed to fetch SRS stats:",I),null}},[t]),L=p.useCallback(async()=>{if(!t||!n?.id)return;const I=`dailyRewardClaim:${n.id}:${eo()}`,U=window.localStorage.getItem(I);i
+
+=== Keyword: SRS ===
+c()=>{if(!t)return null;try{const I=await Py.getSRSCounts(),U=I.data?.data||I.data||null;return v(U),U}catch(I){return console.error("Failed to fetch SRS stats:",I),null}},[t]),L=p.useCallback(async()=>{if(!t||!n?.id)return;const I=`dailyRewardClaim:${n.id}:${eo()}`,U=window.localStorage.getItem(I);if(!(U==="pending"||U==="done")){window.localStorage.setItem(I,"pending");try{const H=await ef.claimDai
+
+=== Keyword: srs ===
+n window.addEventListener("coinUpdate",I),window.addEventListener("streakUpdate",U),window.addEventListener("themeUpdate",H),window.addEventListener("srsUpdate",K),()=>{window.removeEventListener("coinUpdate",I),window.removeEventListener("streakUpdate",U),window.removeEventListener("themeUpdate",H),window.removeEventListener("srsUpdate",K)}},[S,C,E,_,k]);const O={coins:r,streak:i,todayHasActivity:a,
+
+=== Keyword: srs ===
+oveEventListener("coinUpdate",I),window.removeEventListener("streakUpdate",U),window.removeEventListener("themeUpdate",H),window.removeEventListener("srsUpdate",K)}},[S,C,E,_,k]);const O={coins:r,streak:i,todayHasActivity:a,calendarData:c,inventory:d,srsStats:y,loading:b,refreshCoins:S,refreshCalendar:C,refreshInventory:E,refreshSRSStats:_,refreshAll:()=>Promise.all([S(),C(),E(),_()])};return f.jsx(c
+
+=== Keyword: srs ===
+ner("themeUpdate",H),window.removeEventListener("srsUpdate",K)}},[S,C,E,_,k]);const O={coins:r,streak:i,todayHasActivity:a,calendarData:c,inventory:d,srsStats:y,loading:b,refreshCoins:S,refreshCalendar:C,refreshInventory:E,refreshSRSStats:_,refreshAll:()=>Promise.all([S(),C(),E(),_()])};return f.jsx(cL.Provider,{value:O,children:e})},dL=/^(?:[a-z]+:)?\/\//i,Xee=/\.(?:mp4|webm|mov|m4v|avi|mkv|m3u8|ogv
+
+=== Keyword: SRS ===
+nst O={coins:r,streak:i,todayHasActivity:a,calendarData:c,inventory:d,srsStats:y,loading:b,refreshCoins:S,refreshCalendar:C,refreshInventory:E,refreshSRSStats:_,refreshAll:()=>Promise.all([S(),C(),E(),_()])};return f.jsx(cL.Provider,{value:O,children:e})},dL=/^(?:[a-z]+:)?\/\//i,Xee=/\.(?:mp4|webm|mov|m4v|avi|mkv|m3u8|ogv)(?:$|[?#])/i,Qee=/^(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:[/:?#]|$)/i,Zee=/^[A
+
+=== Keyword: SRS ===
+dẫn sử dụng Luyentu.com – Học từ vựng tiếng Anh hiệu quả từ A–Z",description:"Video hướng dẫn dùng Luyện Từ: tạo bộ từ, học flashcard, luyện game, ôn SRS và theo lộ trình TOEIC, IELTS.",thumbnailUrl:[`https://i.ytimg.com/vi/${Wn.id}/maxresdefault.jpg`],uploadDate:Wn.uploadDate,duration:Wn.durationIso,contentUrl:dne,embedUrl:`https://www.youtube.com/embed/${Wn.id}`,inLanguage:"vi"},hne="_frame_asfqn_5
+
+=== Keyword: SRS ===
+eName:"Luyện Từ",siteUrl:"https://luyentu.com",image:"https://luyentu.com/logoweb.webp",title:"Học từ vựng tiếng Anh miễn phí | Luyện Từ - Flashcard, SRS, Game & Lộ trình TOEIC IELTS",description:"Học từ vựng tiếng Anh online miễn phí với flashcard thông minh, Spaced Repetition nhắc ôn tự động, 6 game luyện tập và lộ trình TOEIC 450-990, IELTS 5.0-8.0+. 100.000+ người dùng."},wae=[{"@context":"https:
+

@@ -1,0 +1,1 @@
+const s="Luyện Ngữ Pháp",c="luyennguphap.com",e="ducdieuda0110@gmail.com",t="28/10/2026",A=a=>String(a||"").trim().toUpperCase().replace(/[ÁÀ]/g,"A")==="XOA";export{s as L,c as a,t as b,e as c,A as d};

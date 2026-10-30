@@ -1,0 +1,1 @@
+const n=["avatar","background","special"];function r(a=""){const t=new URLSearchParams(a),e=t.get("tab");return{tab:n.includes(e)?e:"avatar",item:t.get("item")}}function s(a){const t=n.includes(a)?a:"avatar";return`?${new URLSearchParams({tab:t}).toString()}`}export{n as S,s as b,r as g};
