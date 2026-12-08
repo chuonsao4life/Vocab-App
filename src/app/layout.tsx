@@ -1,16 +1,8 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/components/auth/auth-provider";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
-
-const inter = Inter({
-  subsets: ["latin", "vietnamese"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-inter",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "VocabApp - Master English with High Velocity",
@@ -26,7 +18,7 @@ export default function RootLayout({
     <html
       lang="vi"
       suppressHydrationWarning
-      className={`h-full ${inter.variable}`}
+      className="h-full"
     >
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -51,15 +43,21 @@ export default function RootLayout({
                 if (typeof window !== "undefined") {
                   const _origFetch = window.fetch;
                   window.fetch = function(url, options) {
-                    options = options || {};
-                    options.headers = options.headers || {};
-                    if (options.headers instanceof Headers) {
-                      options.headers.set('ngrok-skip-browser-warning', 'true');
-                    } else if (Array.isArray(options.headers)) {
-                      options.headers.push(['ngrok-skip-browser-warning', 'true']);
-                    } else {
-                      options.headers['ngrok-skip-browser-warning'] = 'true';
-                    }
+                    try {
+                      const reqUrl = typeof url === "string" ? url : (url && url.url) ? url.url : String(url);
+                      const isSameOrigin = reqUrl.startsWith("/") || reqUrl.startsWith(window.location.origin);
+                      if (isSameOrigin) {
+                        options = options || {};
+                        options.headers = options.headers || {};
+                        if (options.headers instanceof Headers) {
+                          options.headers.set('ngrok-skip-browser-warning', 'true');
+                        } else if (Array.isArray(options.headers)) {
+                          options.headers.push(['ngrok-skip-browser-warning', 'true']);
+                        } else {
+                          options.headers['ngrok-skip-browser-warning'] = 'true';
+                        }
+                      }
+                    } catch(e) {}
                     return _origFetch(url, options);
                   };
                 }
