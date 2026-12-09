@@ -2,1035 +2,925 @@
   {
     "box": [
       [
-        101.0,
-        4.0
+        68.0,
+        10.0
       ],
       [
-        760.0,
-        6.0
+        214.0,
+        13.0
       ],
       [
-        760.0,
-        26.0
+        214.0,
+        39.0
       ],
       [
-        101.0,
-        24.0
+        68.0,
+        36.0
       ]
     ],
-    "text": "Pasttime:passmleastontinuoupastcsimpleastctontinuouwouldusedtobe/guedoUni",
-    "conf": 0.7354840378503542
+    "text": "Unit 3Grammar",
+    "score": "0.8599598620619092"
   },
   {
     "box": [
       [
-        125.0,
-        57.0
-      ],
-      [
-        618.0,
-        59.0
-      ],
-      [
-        618.0,
-        82.0
-      ],
-      [
-        125.0,
-        80.0
-      ]
-    ],
-    "text": "In thepast,peoplewouldn'tgo asfarawayon holidayas theydotoday.use",
-    "conf": 0.9026602429874016
-  },
-  {
-    "box": [
-      [
-        125.0,
-        79.0
-      ],
-      [
-        250.0,
-        81.0
-      ],
-      [
-        250.0,
-        101.0
-      ],
-      [
-        125.0,
-        99.0
-      ]
-    ],
-    "text": "Inthepast,people",
-    "conf": 0.8776896701139563
-  },
-  {
-    "box": [
-      [
-        527.0,
-        84.0
-      ],
-      [
-        687.0,
-        84.0
-      ],
-      [
-        687.0,
-        101.0
-      ],
-      [
-        527.0,
-        101.0
-      ]
-    ],
-    "text": "asfar away on holiday as",
-    "conf": 0.8172016429901123
-  },
-  {
-    "box": [
-      [
-        126.0,
+        137.0,
         97.0
       ],
       [
-        221.0,
-        101.0
+        761.0,
+        102.0
       ],
       [
-        220.0,
-        122.0
+        761.0,
+        132.0
       ],
       [
-        125.0,
-        118.0
-      ]
-    ],
-    "text": "they do today.",
-    "conf": 0.8920430501302083
-  },
-  {
-    "box": [
-      [
-        125.0,
-        124.0
-      ],
-      [
-        533.0,
+        137.0,
         126.0
-      ],
-      [
-        533.0,
-        146.0
-      ],
-      [
-        125.0,
-        144.0
       ]
     ],
-    "text": "This townhas a lotmorecinemasthan ithad inthepast.used",
-    "conf": 0.9081141531467438
+    "text": "Circle the incorrect words or phrases and rewrite them correctly.",
+    "score": "0.8987010884465594"
   },
   {
     "box": [
       [
-        128.0,
-        148.0
+        189.0,
+        145.0
       ],
       [
-        196.0,
-        148.0
+        853.0,
+        147.0
       ],
       [
-        196.0,
-        165.0
+        853.0,
+        174.0
       ],
       [
-        128.0,
-        165.0
+        188.0,
+        172.0
       ]
     ],
-    "text": "Thistown.",
-    "conf": 0.884373939037323
+    "text": "Ihadpaintonmyshoes becauseI'dpainted mybedroomall morning.",
+    "score": "0.8970974633249186"
   },
   {
     "box": [
       [
-        471.0,
-        151.0
+        189.0,
+        207.0
       ],
       [
-        587.0,
-        151.0
+        684.0,
+        210.0
       ],
       [
-        587.0,
-        168.0
+        684.0,
+        236.0
       ],
       [
-        471.0,
-        168.0
+        188.0,
+        233.0
       ]
     ],
-    "text": "somany cinemas.",
-    "conf": 0.8293424025177956
+    "text": "ImissedthestartofthefilmbecauseIbuypopcorn.",
+    "score": "0.9244595522230322"
   },
   {
     "box": [
       [
-        92.0,
-        190.0
+        190.0,
+        272.0
       ],
       [
-        304.0,
-        193.0
+        926.0,
+        275.0
       ],
       [
-        304.0,
-        216.0
+        926.0,
+        298.0
       ],
       [
-        92.0,
-        213.0
+        189.0,
+        295.0
       ]
     ],
-    "text": "Find the extra word in each line.",
-    "conf": 0.885692743694081
+    "text": "ItwasobviousthatBillhasworkedbecausehewasverytiredwhenIsawhim.",
+    "score": "0.943758539737217"
   },
   {
     "box": [
       [
-        405.0,
-        232.0
+        189.0,
+        333.0
       ],
       [
-        511.0,
-        232.0
+        828.0,
+        336.0
       ],
       [
-        511.0,
-        256.0
+        828.0,
+        363.0
       ],
       [
-        405.0,
-        256.0
+        188.0,
+        359.0
       ]
     ],
-    "text": "Childhood",
-    "conf": 0.8466521620750427
+    "text": "We had been tidying the garden forhours andI was needing a rest.",
+    "score": "0.9061594697145315"
   },
   {
     "box": [
       [
-        219.0,
-        261.0
+        189.0,
+        395.0
       ],
       [
-        676.0,
-        265.0
+        813.0,
+        398.0
       ],
       [
-        676.0,
-        285.0
+        813.0,
+        425.0
       ],
       [
-        219.0,
-        281.0
+        188.0,
+        422.0
       ]
     ],
-    "text": "Childhood wouldused tobequitedifferent from what it is today.Young",
-    "conf": 0.9133239922238819
+    "text": "When thebus wasarriving,wemissed it becausewe weretalking.",
+    "score": "0.8983854969679299"
   },
   {
     "box": [
       [
-        218.0,
-        284.0
+        190.0,
+        458.0
       ],
       [
-        680.0,
-        286.0
+        954.0,
+        460.0
       ],
       [
-        680.0,
-        306.0
+        954.0,
+        487.0
       ],
       [
-        218.0,
-        304.0
+        189.0,
+        485.0
       ]
     ],
-    "text": "peopledidn'tuse nottohavesomuchleisure time.Today's childrenmay",
-    "conf": 0.9313856926746666
+    "text": "DuringtheChristmasholiday,Iwas eatingtoomuchandwatchingtoomuchTv!",
+    "score": "0.8876905436768676"
   },
   {
     "box": [
       [
-        217.0,
-        303.0
+        189.0,
+        521.0
       ],
       [
-        693.0,
-        307.0
+        848.0,
+        524.0
       ],
       [
-        693.0,
-        329.0
+        848.0,
+        551.0
       ],
       [
-        217.0,
-        325.0
-      ]
-    ],
-    "text": "complain about theirschoolwork,but ourgreat-grandparents wouldtogo",
-    "conf": 0.9005897040687391
-  },
-  {
-    "box": [
-      [
-        217.0,
-        326.0
-      ],
-      [
-        647.0,
-        328.0
-      ],
-      [
-        647.0,
-        347.0
-      ],
-      [
-        217.0,
-        345.0
-      ]
-    ],
-    "text": "outtoworkataveryyoung age.Theyhadoftenbeen leftschool by",
-    "conf": 0.9070866369364554
-  },
-  {
-    "box": [
-      [
-        218.0,
-        346.0
-      ],
-      [
-        674.0,
-        348.0
-      ],
-      [
-        674.0,
-        368.0
-      ],
-      [
-        218.0,
-        366.0
-      ]
-    ],
-    "text": "the time they werefourteen and were founda job.This meant that they",
-    "conf": 0.9043299529482337
-  },
-  {
-    "box": [
-      [
-        215.0,
-        367.0
-      ],
-      [
-        677.0,
-        370.0
-      ],
-      [
-        677.0,
-        390.0
-      ],
-      [
-        215.0,
-        387.0
-      ]
-    ],
-    "text": "havehad littlefreetimeforhobbiesorleisureactivities,especiallywhen",
-    "conf": 0.9257756355983108
-  },
-  {
-    "box": [
-      [
-        217.0,
-        388.0
-      ],
-      [
-        680.0,
-        391.0
-      ],
-      [
-        680.0,
-        410.0
-      ],
-      [
-        217.0,
-        407.0
-      ]
-    ],
-    "text": "theyhad been working hardall day.Ofcourse,theygotthemselves used",
-    "conf": 0.9046632757553688
-  },
-  {
-    "box": [
-      [
-        216.0,
-        409.0
-      ],
-      [
-        664.0,
-        411.0
-      ],
-      [
-        664.0,
-        430.0
-      ],
-      [
-        216.0,
-        428.0
-      ]
-    ],
-    "text": "toworking longhours eventually,but itwouldmeantthattheyhadto",
-    "conf": 0.9101456716412404
-  },
-  {
-    "box": [
-      [
-        216.0,
-        429.0
-      ],
-      [
-        683.0,
-        430.0
-      ],
-      [
-        683.0,
-        453.0
-      ],
-      [
-        216.0,
-        452.0
-      ]
-    ],
-    "text": "grow up very quickly.Today,we are got used tohaving some free timeto",
-    "conf": 0.8961286242457404
-  },
-  {
-    "box": [
-      [
-        89.0,
-        451.0
-      ],
-      [
-        109.0,
-        451.0
-      ],
-      [
-        109.0,
-        468.0
-      ],
-      [
-        89.0,
-        468.0
-      ]
-    ],
-    "text": "10",
-    "conf": 0.6645906368891398
-  },
-  {
-    "box": [
-      [
-        217.0,
-        450.0
-      ],
-      [
-        622.0,
-        451.0
-      ],
-      [
-        622.0,
-        474.0
-      ],
-      [
-        217.0,
-        473.0
-      ]
-    ],
-    "text": "do things we enjoy,a luxury people in the past rarely were had.",
-    "conf": 0.8942228085361421
-  },
-  {
-    "box": [
-      [
-        91.0,
-        522.0
-      ],
-      [
-        273.0,
-        525.0
-      ],
-      [
-        273.0,
+        188.0,
         548.0
-      ],
-      [
-        91.0,
-        544.0
       ]
     ],
-    "text": "Write oneword in eachgap.",
-    "conf": 0.9229697906053983
+    "text": "Julian was learningall about computergamesbythetime hewas six.",
+    "score": "0.9112311355651371"
   },
   {
     "box": [
       [
-        306.0,
-        572.0
+        189.0,
+        585.0
       ],
       [
-        498.0,
-        574.0
+        886.0,
+        587.0
       ],
       [
-        498.0,
-        597.0
+        886.0,
+        612.0
       ],
       [
-        306.0,
-        595.0
+        188.0,
+        610.0
       ]
     ],
-    "text": "The night before",
-    "conf": 0.833760654225069
+    "text": "Mygrandfatherwas owning a hotel by thebeachuntil hesold itlast year.",
+    "score": "0.8646463311236837"
   },
   {
     "box": [
       [
-        95.0,
-        603.0
+        138.0,
+        684.0
       ],
       [
-        287.0,
-        604.0
+        467.0,
+        688.0
       ],
       [
-        287.0,
-        624.0
-      ],
-      [
-        95.0,
-        623.0
-      ]
-    ],
-    "text": "Jane lay awake.She had (1).",
-    "conf": 0.8664057446377618
-  },
-  {
-    "box": [
-      [
-        369.0,
-        606.0
-      ],
-      [
-        574.0,
-        606.0
-      ],
-      [
-        574.0,
-        626.0
-      ],
-      [
-        369.0,
-        626.0
-      ]
-    ],
-    "text": "preparing for the next day (2)",
-    "conf": 0.8667984393335157
-  },
-  {
-    "box": [
-      [
-        94.0,
-        623.0
-      ],
-      [
-        411.0,
-        626.0
-      ],
-      [
-        411.0,
-        645.0
-      ],
-      [
-        94.0,
-        643.0
-      ]
-    ],
-    "text": "timeandnowshecouldn'tsleep.Herteam (3)",
-    "conf": 0.9252402293376434
-  },
-  {
-    "box": [
-      [
-        498.0,
-        626.0
-      ],
-      [
-        708.0,
-        628.0
-      ],
-      [
-        708.0,
-        647.0
-      ],
-      [
-        498.0,
-        646.0
-      ]
-    ],
-    "text": "playing the local champions at",
-    "conf": 0.8730613243195319
-  },
-  {
-    "box": [
-      [
-        94.0,
-        645.0
-      ],
-      [
-        483.0,
-        646.0
-      ],
-      [
-        483.0,
-        666.0
-      ],
-      [
-        94.0,
-        665.0
-      ]
-    ],
-    "text": "waterpolo in the final and Janewas the captain.She (4)",
-    "conf": 0.8701365611769937
-  },
-  {
-    "box": [
-      [
-        566.0,
-        647.0
-      ],
-      [
-        707.0,
-        649.0
-      ],
-      [
-        707.0,
-        669.0
-      ],
-      [
-        566.0,
-        667.0
-      ]
-    ],
-    "text": "feeling the pressure.",
-    "conf": 0.8947553824294697
-  },
-  {
-    "box": [
-      [
-        95.0,
-        671.0
-      ],
-      [
-        406.0,
-        673.0
-      ],
-      [
-        406.0,
-        693.0
-      ],
-      [
-        95.0,
-        691.0
-      ]
-    ],
-    "text": "Sheturned overand remembered how she (5)",
-    "conf": 0.9033854283937593
-  },
-  {
-    "box": [
-      [
-        494.0,
-        676.0
-      ],
-      [
-        706.0,
-        676.0
-      ],
-      [
-        706.0,
-        693.0
-      ],
-      [
-        494.0,
-        693.0
-      ]
-    ],
-    "text": "learnedtoswim.Herfatherhad",
-    "conf": 0.8979641706855209
-  },
-  {
-    "box": [
-      [
-        95.0,
-        693.0
-      ],
-      [
-        233.0,
-        695.0
-      ],
-      [
-        233.0,
-        714.0
-      ],
-      [
-        95.0,
-        712.0
-      ]
-    ],
-    "text": "taught her.They (6)",
-    "conf": 0.9275706112384796
-  },
-  {
-    "box": [
-      [
-        305.0,
-        695.0
-      ],
-      [
-        707.0,
-        696.0
-      ],
-      [
-        707.0,
+        467.0,
         715.0
       ],
       [
-        305.0,
-        714.0
+        138.0,
+        711.0
       ]
     ],
-    "text": "gotothelocal pool everyday afterschool andherfather",
-    "conf": 0.9146439685271337
+    "text": "Circlethe correctwordorphrase.",
+    "score": "0.8932595695218732"
   },
   {
     "box": [
       [
-        95.0,
-        714.0
+        189.0,
+        730.0
       ],
       [
-        123.0,
-        714.0
+        781.0,
+        732.0
       ],
       [
-        123.0,
-        733.0
+        781.0,
+        759.0
       ],
       [
-        95.0,
-        733.0
-      ]
-    ],
-    "text": "(7)",
-    "conf": 0.7124551892280578
-  },
-  {
-    "box": [
-      [
-        206.0,
-        714.0
-      ],
-      [
-        707.0,
-        717.0
-      ],
-      [
-        707.0,
-        736.0
-      ],
-      [
-        206.0,
-        733.0
-      ]
-    ],
-    "text": "to show her what to do. She hadn't liked the water at first, but she soon",
-    "conf": 0.9060373298219733
-  },
-  {
-    "box": [
-      [
-        96.0,
-        734.0
-      ],
-      [
-        121.0,
-        734.0
-      ],
-      [
-        121.0,
-        755.0
-      ],
-      [
-        96.0,
-        755.0
-      ]
-    ],
-    "text": "(8)",
-    "conf": 0.6048800498247147
-  },
-  {
-    "box": [
-      [
-        190.0,
-        735.0
-      ],
-      [
-        707.0,
-        737.0
-      ],
-      [
-        707.0,
+        188.0,
         757.0
+      ]
+    ],
+    "text": "When she was a girl,my mum would/used to live in a village.",
+    "score": "0.9034559349219005"
+  },
+  {
+    "box": [
+      [
+        188.0,
+        762.0
       ],
+      [
+        728.0,
+        764.0
+      ],
+      [
+        728.0,
+        790.0
+      ],
+      [
+        187.0,
+        788.0
+      ]
+    ],
+    "text": "Ireallycan't be/ getusedto havinga newbabybrother.",
+    "score": "0.9042583645558825"
+  },
+  {
+    "box": [
+      [
+        189.0,
+        794.0
+      ],
+      [
+        929.0,
+        797.0
+      ],
+      [
+        929.0,
+        823.0
+      ],
+      [
+        188.0,
+        820.0
+      ]
+    ],
+    "text": "Peoplewould/areusedtodieofdiseases inthepast thatwecancuretoday.",
+    "score": "0.9144179953978612"
+  },
+  {
+    "box": [
+      [
+        189.0,
+        824.0
+      ],
+      [
+        920.0,
+        828.0
+      ],
+      [
+        920.0,
+        853.0
+      ],
+      [
+        188.0,
+        850.0
+      ]
+    ],
+    "text": "Therewould /usedtobea cinemaonthiscorner,buttheyknocked itdown.",
+    "score": "0.9282103916630149"
+  },
+  {
+    "box": [
+      [
+        188.0,
+        856.0
+      ],
+      [
+        863.0,
+        859.0
+      ],
+      [
+        862.0,
+        885.0
+      ],
+      [
+        187.0,
+        882.0
+      ]
+    ],
+    "text": "It wasstrangeatfirst,but I'musedtoplay/playingthebagpipesnow.",
+    "score": "0.925576304235766"
+  },
+  {
+    "box": [
       [
         190.0,
-        755.0
+        887.0
+      ],
+      [
+        656.0,
+        889.0
+      ],
+      [
+        656.0,
+        915.0
+      ],
+      [
+        189.0,
+        913.0
       ]
     ],
-    "text": ".. used to it.She learned quickly and joined thewaterpoloteam.Shehad",
-    "conf": 0.8820751663567363
-  },
-  {
-    "box": [
-      [
-        96.0,
-        756.0
-      ],
-      [
-        128.0,
-        756.0
-      ],
-      [
-        128.0,
-        774.0
-      ],
-      [
-        96.0,
-        774.0
-      ]
-    ],
-    "text": "(9) ..",
-    "conf": 0.6554150836808341
-  },
-  {
-    "box": [
-      [
-        188.0,
-        759.0
-      ],
-      [
-        363.0,
-        759.0
-      ],
-      [
-        363.0,
-        775.0
-      ],
-      [
-        188.0,
-        775.0
-      ]
-    ],
-    "text": "...theiryoungestmember!",
-    "conf": 0.8559580693642298
-  },
-  {
-    "box": [
-      [
-        95.0,
-        781.0
-      ],
-      [
-        397.0,
-        784.0
-      ],
-      [
-        397.0,
-        804.0
-      ],
-      [
-        95.0,
-        801.0
-      ]
-    ],
-    "text": "She quickly gotused to scoring goals and (10)",
-    "conf": 0.8528682803330214
-  },
-  {
-    "box": [
-      [
-        475.0,
-        784.0
-      ],
-      [
-        707.0,
-        785.0
-      ],
-      [
-        707.0,
-        805.0
-      ],
-      [
-        475.0,
-        804.0
-      ]
-    ],
-    "text": "underpressure,buttomorrowwas",
-    "conf": 0.8738838187579451
-  },
-  {
-    "box": [
-      [
-        95.0,
-        803.0
-      ],
-      [
-        707.0,
-        806.0
-      ],
-      [
-        707.0,
-        826.0
-      ],
-      [
-        95.0,
-        823.0
-      ]
-    ],
-    "text": "different.It wasthebiggestmatchofherlife.Sheclosedhereyesagain andtriedtogettosleep.",
-    "conf": 0.9078104488989887
+    "text": "Didn't you useto/beused to have blonde hair?",
+    "score": "0.8667078150643243"
   },
   {
     "box": [
       [
         189.0,
-        825.0
+        916.0
       ],
       [
-        707.0,
-        827.0
+        852.0,
+        920.0
       ],
       [
-        707.0,
-        847.0
+        852.0,
+        950.0
+      ],
+      [
+        188.0,
+        946.0
+      ]
+    ],
+    "text": "Christopher wasbeing /getting used to the idea of joining the army.",
+    "score": "0.9038408346035901"
+  },
+  {
+    "box": [
+      [
+        188.0,
+        950.0
+      ],
+      [
+        848.0,
+        953.0
+      ],
+      [
+        848.0,
+        979.0
+      ],
+      [
+        187.0,
+        976.0
+      ]
+    ],
+    "text": "Peopleneverwould/usedtobesoworriedaboutcrime in this area.",
+    "score": "0.925546207670438"
+  },
+  {
+    "box": [
+      [
+        104.0,
+        1016.0
+      ],
+      [
+        1026.0,
+        1022.0
+      ],
+      [
+        1026.0,
+        1055.0
+      ],
+      [
+        104.0,
+        1049.0
+      ]
+    ],
+    "text": "H Complete each second sentence using the word given, so that it has a similar meaning to the",
+    "score": "0.9355346490728095"
+  },
+  {
+    "box": [
+      [
+        141.0,
+        1051.0
+      ],
+      [
+        728.0,
+        1056.0
+      ],
+      [
+        728.0,
+        1082.0
+      ],
+      [
+        141.0,
+        1078.0
+      ]
+    ],
+    "text": "first sentence.Write between two and five words in each gap.",
+    "score": "0.9185808261886972"
+  },
+  {
+    "box": [
+      [
+        186.0,
+        1095.0
+      ],
+      [
+        786.0,
+        1096.0
+      ],
+      [
+        785.0,
+        1126.0
+      ],
+      [
+        186.0,
+        1125.0
+      ]
+    ],
+    "text": "People walked more fiftyyears ago than they do now.would",
+    "score": "0.8724011182785034"
+  },
+  {
+    "box": [
+      [
+        188.0,
+        1128.0
+      ],
+      [
+        352.0,
+        1132.0
+      ],
+      [
+        351.0,
+        1158.0
+      ],
+      [
+        187.0,
+        1154.0
+      ]
+    ],
+    "text": "Fiftyyearsago,.",
+    "score": "0.8589255809783936"
+  },
+  {
+    "box": [
+      [
+        746.0,
+        1131.0
+      ],
+      [
+        936.0,
+        1131.0
+      ],
+      [
+        936.0,
+        1157.0
+      ],
+      [
+        746.0,
+        1157.0
+      ]
+    ],
+    "text": "thantheydonow.",
+    "score": "0.8796354969342549"
+  },
+  {
+    "box": [
+      [
+        187.0,
+        1165.0
+      ],
+      [
+        825.0,
+        1167.0
+      ],
+      [
+        825.0,
+        1196.0
+      ],
+      [
+        186.0,
+        1194.0
+      ]
+    ],
+    "text": "My parents wouldn't let me stay out late when / was young.used",
+    "score": "0.8962552665718018"
+  },
+  {
+    "box": [
+      [
+        189.0,
+        1197.0
+      ],
+      [
+        307.0,
+        1199.0
+      ],
+      [
+        307.0,
+        1226.0
+      ],
+      [
+        188.0,
+        1224.0
+      ]
+    ],
+    "text": "Myparents",
+    "score": "0.8679906010627747"
+  },
+  {
+    "box": [
+      [
+        694.0,
+        1199.0
+      ],
+      [
+        1053.0,
+        1201.0
+      ],
+      [
+        1053.0,
+        1227.0
+      ],
+      [
+        694.0,
+        1225.0
+      ]
+    ],
+    "text": "letmestayoutlatewhenIwasyoung.",
+    "score": "0.9061016094300055"
+  },
+  {
+    "box": [
+      [
+        188.0,
+        1234.0
+      ],
+      [
+        792.0,
+        1236.0
+      ],
+      [
+        792.0,
+        1263.0
+      ],
+      [
+        187.0,
+        1261.0
+      ]
+    ],
+    "text": "Did youknowthat Carol playedbasketballforhercountry?to",
+    "score": "0.9151732347228311"
+  },
+  {
+    "box": [
+      [
+        190.0,
+        1267.0
+      ],
+      [
+        430.0,
+        1268.0
+      ],
+      [
+        430.0,
+        1292.0
       ],
       [
         189.0,
-        845.0
+        1291.0
       ]
     ],
-    "text": "..usedtohaveproblemssleeping,shethoughttoherself.Butthenagain,Ididn't",
-    "conf": 0.8646498441696167
+    "text": "Didyouknowthat Carol.",
+    "score": "0.8900714706290852"
   },
   {
     "box": [
       [
-        96.0,
-        847.0
+        834.0,
+        1270.0
       ],
       [
-        134.0,
-        847.0
+        1014.0,
+        1270.0
       ],
       [
-        134.0,
-        864.0
+        1014.0,
+        1293.0
       ],
       [
-        96.0,
-        864.0
+        834.0,
+        1293.0
       ]
     ],
-    "text": "(12) ..",
-    "conf": 0.5941292569041252
+    "text": ".basketballforher",
+    "score": "0.8813074926535288"
   },
   {
     "box": [
       [
-        197.0,
-        845.0
+        188.0,
+        1297.0
       ],
       [
-        706.0,
-        849.0
+        277.0,
+        1297.0
       ],
       [
-        706.0,
-        867.0
+        277.0,
+        1323.0
       ],
       [
-        197.0,
-        864.0
+        188.0,
+        1323.0
       ]
     ],
-    "text": ".tobethecaptainoftheteam'Shewatchedtheclockchangeslowlyandknew",
-    "conf": 0.9239858861953493
+    "text": "country?",
+    "score": "0.8585751122898526"
   },
   {
     "box": [
       [
-        95.0,
-        867.0
+        187.0,
+        1332.0
       ],
       [
-        325.0,
-        867.0
+        885.0,
+        1335.0
       ],
       [
-        325.0,
-        887.0
+        885.0,
+        1364.0
       ],
       [
-        95.0,
-        887.0
+        186.0,
+        1361.0
       ]
     ],
-    "text": "that it was going to bea long night.",
-    "conf": 0.867504932590433
+    "text": "Sending messages around theworld instantly is no longerunusual.got",
+    "score": "0.9185963433180282"
   },
   {
     "box": [
       [
-        735.0,
-        1079.0
+        188.0,
+        1366.0
       ],
       [
-        759.0,
-        1079.0
+        227.0,
+        1366.0
       ],
       [
-        759.0,
-        1100.0
+        227.0,
+        1389.0
       ],
       [
-        735.0,
-        1100.0
+        188.0,
+        1389.0
       ]
     ],
-    "text": "23",
-    "conf": 0.5031372507413229
+    "text": "We",
+    "score": "0.5214833815892538"
+  },
+  {
+    "box": [
+      [
+        622.0,
+        1370.0
+      ],
+      [
+        1001.0,
+        1370.0
+      ],
+      [
+        1001.0,
+        1393.0
+      ],
+      [
+        622.0,
+        1393.0
+      ]
+    ],
+    "text": "..messagesaroundtheworldinstantly.",
+    "score": "0.9007150496755327"
+  },
+  {
+    "box": [
+      [
+        186.0,
+        1400.0
+      ],
+      [
+        903.0,
+        1404.0
+      ],
+      [
+        903.0,
+        1433.0
+      ],
+      [
+        185.0,
+        1429.0
+      ]
+    ],
+    "text": "When he was a teacher,my dad often used to get home quite late.would",
+    "score": "0.8943467287049778"
+  },
+  {
+    "box": [
+      [
+        188.0,
+        1433.0
+      ],
+      [
+        495.0,
+        1435.0
+      ],
+      [
+        495.0,
+        1461.0
+      ],
+      [
+        187.0,
+        1459.0
+      ]
+    ],
+    "text": "Whenhewasateacher,mydad",
+    "score": "0.8768089885512987"
+  },
+  {
+    "box": [
+      [
+        899.0,
+        1437.0
+      ],
+      [
+        1010.0,
+        1435.0
+      ],
+      [
+        1011.0,
+        1462.0
+      ],
+      [
+        899.0,
+        1464.0
+      ]
+    ],
+    "text": "..quite late.",
+    "score": "0.7942252733877727"
+  },
+  {
+    "box": [
+      [
+        189.0,
+        1471.0
+      ],
+      [
+        877.0,
+        1473.0
+      ],
+      [
+        877.0,
+        1500.0
+      ],
+      [
+        188.0,
+        1498.0
+      ]
+    ],
+    "text": "Do you think you could learnto livewithout yourmobilephone? used",
+    "score": "0.9100035639909597"
+  },
+  {
+    "box": [
+      [
+        188.0,
+        1504.0
+      ],
+      [
+        419.0,
+        1504.0
+      ],
+      [
+        419.0,
+        1530.0
+      ],
+      [
+        188.0,
+        1530.0
+      ]
+    ],
+    "text": "Doyouthinkyoucould",
+    "score": "0.9346777043844524"
+  },
+  {
+    "box": [
+      [
+        825.0,
+        1506.0
+      ],
+      [
+        1034.0,
+        1506.0
+      ],
+      [
+        1034.0,
+        1532.0
+      ],
+      [
+        825.0,
+        1532.0
+      ]
+    ],
+    "text": "withoutyourmobile",
+    "score": "0.914076116349962"
+  },
+  {
+    "box": [
+      [
+        186.0,
+        1535.0
+      ],
+      [
+        266.0,
+        1532.0
+      ],
+      [
+        267.0,
+        1560.0
+      ],
+      [
+        187.0,
+        1563.0
+      ]
+    ],
+    "text": "phone?",
+    "score": "0.85052376134055"
+  },
+  {
+    "box": [
+      [
+        65.0,
+        1618.0
+      ],
+      [
+        100.0,
+        1618.0
+      ],
+      [
+        100.0,
+        1646.0
+      ],
+      [
+        65.0,
+        1646.0
+      ]
+    ],
+    "text": "22",
+    "score": "0.6586973269780477"
   }
 ]

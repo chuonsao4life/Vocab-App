@@ -39,3 +39,15 @@ __pycache__/
 
 # agent / ide
 .agents/
+
+# local debug, screenshots & ocr artifacts
+error_dom.html
+error_snapshot.png
+unit1_screenshot.png
+section_b_filtered.png
+missing_content_log.json
+structural_audit_report.json
+scripts/*.png
+scripts/*.txt
+scripts/extracted_des_b2/
+scripts/*_ground_truth.json
