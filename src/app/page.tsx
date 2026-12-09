@@ -6,19 +6,27 @@ import { useRouter } from "next/navigation";
 import { useGameStore } from "@/lib/store/use-game-store";
 import { useSrsSaver } from "@/lib/store/use-srs-saver";
 import { useAuth } from "@/components/auth/auth-provider";
-import { getTodayString, isCardDue } from "@/lib/srs-engine";
+import { getTodayString, isCardDue, calculateSrsRating } from "@/lib/srs-engine";
+import { computeDashboardStats } from "@/lib/analytics/study-stats";
 import { SelectGameModeModal } from "@/components/study/select-game-mode-modal";
 import { useI18n } from "@/lib/i18n";
 
 export default function HomePage() {
   const router = useRouter();
   const { bi } = useI18n();
-  const { user, profile } = useAuth();
+  const { user, profile, syncGamificationDelta, logStudySession } = useAuth();
   const isGuest = !user;
   const getProtectedHref = (targetPath: string) =>
     isGuest ? `/login?auth_required=1&next=${encodeURIComponent(targetPath)}` : targetPath;
-  const { currentStreak, longestStreak, addCoins } = useGameStore();
-  const { decks, updateCardInDeck } = useSrsSaver();
+  const {
+    currentStreak,
+    longestStreak,
+    studyLogs,
+    weeklyGoal,
+    addCoins,
+    recordDailyActivity,
+  } = useGameStore();
+  const { decks, updateCardSrs } = useSrsSaver();
 
   const [isModeModalOpen, setIsModeModalOpen] = React.useState(false);
   const [activeCardIndex, setActiveCardIndex] = React.useState(0);
@@ -27,17 +35,28 @@ export default function HomePage() {
   const displayStreak = profile?.streak_count ?? currentStreak;
   const displayLongestStreak = profile?.longest_streak ?? longestStreak;
 
+  // Real Dashboard Analytics from Supabase study_logs
+  const stats = React.useMemo(
+    () => computeDashboardStats(studyLogs, weeklyGoal),
+    [studyLogs, weeklyGoal]
+  );
+
   // Aggregate cards & due cards
-  const todayStr = React.useMemo(() => getTodayString(), []);
+  const todayStr = stats.todayStr;
 
   const allCards = React.useMemo(() => {
     return decks.flatMap((d) => d.cards);
   }, [decks]);
 
+  const realDueCards = React.useMemo(() => {
+    return allCards.filter((c) => isCardDue(c, todayStr));
+  }, [allCards, todayStr]);
+
+  const dueCount = realDueCards.length;
+
   const dueCards = React.useMemo(() => {
-    const due = allCards.filter((c) => isCardDue(c, todayStr));
-    return due.length > 0
-      ? due
+    return realDueCards.length > 0
+      ? realDueCards
       : [
           {
             id: "sample-1",
@@ -52,7 +71,7 @@ export default function HomePage() {
             cefrLevel: "C1",
             exampleEn: "Smartphones have become ubiquitous in modern daily communication.",
             exampleVi: "Điện thoại thông minh đã trở nên phổ biến ở khắp mọi nơi trong giao tiếp thường nhật.",
-            srsLevel: 4,
+            srsLevel: 0,
             nextReviewDate: todayStr,
           },
           {
@@ -68,7 +87,7 @@ export default function HomePage() {
             cefrLevel: "C2",
             exampleEn: "Fashion trends are ephemeral, but true personal style remains timeless.",
             exampleVi: "Xu hướng thời trang là phù du, nhưng phong cách cá nhân đích thực là vĩnh cửu.",
-            srsLevel: 3,
+            srsLevel: 0,
             nextReviewDate: todayStr,
           },
           {
@@ -84,13 +103,11 @@ export default function HomePage() {
             cefrLevel: "B2",
             exampleEn: "The community showed remarkable resilience after the severe storm.",
             exampleVi: "Cộng đồng đã thể hiện sự kiên cường phi thường sau cơn bão lớn.",
-            srsLevel: 2,
+            srsLevel: 0,
             nextReviewDate: todayStr,
           },
         ];
-  }, [allCards, todayStr, bi]);
-
-  const dueCount = allCards.filter((c) => isCardDue(c, todayStr)).length || 14;
+  }, [realDueCards, todayStr, bi]);
 
   const currentActiveCard = dueCards[activeCardIndex % dueCards.length];
   const nextCard = dueCards[(activeCardIndex + 1) % dueCards.length];
@@ -109,13 +126,41 @@ export default function HomePage() {
     window.speechSynthesis.speak(utterance);
   };
 
-  // Fast Card Review rating
+  // Fast Card Review rating (updates real SRS, coins, streak & study_logs when signed in)
   const handleRateCard = (rating: "forget" | "medium" | "master") => {
-    if (rating === "master") {
-      addCoins(10);
-    } else if (rating === "medium") {
-      addCoins(5);
+    const earned = rating === "master" ? 10 : rating === "medium" ? 5 : 0;
+    const isCorrect = rating !== "forget";
+
+    if (!isGuest && currentActiveCard && !currentActiveCard.id.startsWith("sample-")) {
+      const srsRating = rating === "forget" ? "again" : rating === "medium" ? "good" : "easy";
+      const schedule = calculateSrsRating(currentActiveCard.srsLevel || 0, srsRating, todayStr);
+      updateCardSrs(currentActiveCard.id, schedule, isCorrect);
+
+      if (earned > 0) {
+        addCoins(earned);
+      }
+      recordDailyActivity();
+      const updatedStore = useGameStore.getState();
+
+      void syncGamificationDelta({
+        coinsDelta: earned,
+        streakCount: updatedStore.currentStreak,
+        longestStreak: updatedStore.longestStreak,
+        lastStudyDate: todayStr,
+      });
+
+      void logStudySession({
+        activity_date: todayStr,
+        mode: "flashcard",
+        words_reviewed: 1,
+        correct_count: isCorrect ? 1 : 0,
+        coins_earned: earned,
+        metadata: { source: "dashboard_quick_card", cardId: currentActiveCard.id },
+      });
+    } else if (earned > 0) {
+      addCoins(earned);
     }
+
     // Advance to next card
     setActiveCardIndex((prev) => prev + 1);
   };
@@ -132,22 +177,20 @@ export default function HomePage() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  // Compute deck stats for Section 5
+  // Compute real deck stats for Section 5 (zero fake fallback numbers)
   const ieltsDeck = decks.find((d) => d.id === "ielts-core-2000");
   const thptDeck = decks.find((d) => d.id === "thpt-quoc-gia");
   const toeicDeck = decks.find((d) => d.id === "toeic-990");
 
-  const getDeckStats = (deck: typeof ieltsDeck, defaultNew: number, defaultLearning: number, defaultMastered: number) => {
+  const getDeckStats = (deck: typeof ieltsDeck, fallbackDeckId: string) => {
     if (!deck || deck.cards.length === 0) {
-      const total = defaultNew + defaultLearning + defaultMastered;
-      const progress = Math.round((defaultMastered / total) * 1000) / 10;
       return {
-        newWords: defaultNew,
-        learningWords: defaultLearning,
-        masteredWords: defaultMastered,
-        total,
-        progress,
-        deckId: deck?.id || "ielts-core-2000",
+        newWords: 0,
+        learningWords: 0,
+        masteredWords: 0,
+        total: 0,
+        progress: 0,
+        deckId: deck?.id || fallbackDeckId,
       };
     }
     const newWords = deck.cards.filter((c) => c.srsLevel === 0).length;
@@ -165,9 +208,9 @@ export default function HomePage() {
     };
   };
 
-  const ieltsStats = getDeckStats(ieltsDeck, 420, 310, 1270);
-  const thptStats = getDeckStats(thptDeck, 150, 240, 850);
-  const toeicStats = getDeckStats(toeicDeck, 600, 180, 320);
+  const ieltsStats = getDeckStats(ieltsDeck, "ielts-core-2000");
+  const thptStats = getDeckStats(thptDeck, "thpt-quoc-gia");
+  const toeicStats = getDeckStats(toeicDeck, "toeic-990");
 
   return (
     <div className="flex flex-col w-full">
@@ -202,10 +245,9 @@ export default function HomePage() {
                         {dueCount}
                       </span>
                       <span className="font-headline-lg text-headline-lg text-accent-forest uppercase tracking-tight">
-                        {bi(
-                          "Words due for review today",
-                          "Từ vựng đến hạn ôn tập hôm nay"
-                        )}
+                        {dueCount > 0
+                          ? bi("Words due for review today", "Từ vựng đến hạn ôn tập hôm nay")
+                          : bi("All caught up for today!", "Bạn đã hoàn thành hết từ hôm nay!")}
                       </span>
                     </div>
                     <p className="font-body-lg text-body-lg text-accent-forest/85 mt-2 max-w-xl">
@@ -235,7 +277,9 @@ export default function HomePage() {
                       href="/study/srs"
                     >
                       <span>
-                        {bi(`Start Review (${dueCount} words)`, `Bắt đầu ôn tập (${dueCount} từ)`)}
+                        {dueCount > 0
+                          ? bi(`Start Review (${dueCount} words)`, `Bắt đầu ôn tập (${dueCount} từ)`)
+                          : bi("Practice More Words", "Ôn tập nâng cao thêm")}
                       </span>
                       <span className="material-symbols-outlined text-[22px]">arrow_forward</span>
                     </Link>
@@ -280,23 +324,27 @@ export default function HomePage() {
               ) : (
                 <div className="grid grid-cols-3 gap-4 pt-4 border-t border-accent-forest/15 max-w-lg">
                   <div>
-                    <div className="font-headline-md text-headline-md font-bold text-accent-forest">20s</div>
+                    <div className="font-headline-md text-headline-md font-bold text-accent-forest tabular-nums">
+                      {stats.avgReflexSeconds !== null ? `${stats.avgReflexSeconds}s` : "—"}
+                    </div>
                     <div className="font-label-sm text-label-sm text-accent-forest/70 uppercase">
                       {bi("Avg. reflex speed", "Tốc độ phản xạ TB")}
                     </div>
                   </div>
                   <div>
-                    <div className="font-headline-md text-headline-md font-bold text-accent-forest">96.4%</div>
+                    <div className="font-headline-md text-headline-md font-bold text-accent-forest tabular-nums">
+                      {stats.retentionRate !== null ? `${stats.retentionRate}%` : "—"}
+                    </div>
                     <div className="font-label-sm text-label-sm text-accent-forest/70 uppercase">
                       {bi("30-day retention", "Tỷ lệ nhớ 30 ngày")}
                     </div>
                   </div>
                   <div>
-                    <div className="font-headline-md text-headline-md font-bold text-accent-forest">
-                      {bi("+50 Coins", "+50 Xu")}
+                    <div className="font-headline-md text-headline-md font-bold text-accent-forest tabular-nums">
+                      {bi(`${stats.todayWords} words`, `${stats.todayWords} từ`)}
                     </div>
                     <div className="font-label-sm text-label-sm text-accent-forest/70 uppercase">
-                      {bi("Completion bonus", "Thưởng hoàn thành")}
+                      {bi("Reviewed today", "Đã ôn hôm nay")}
                     </div>
                   </div>
                 </div>
@@ -529,44 +577,55 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Weekly Pills */}
+              {/* Weekly Pills (Real Data from study_logs) */}
               <div className="flex items-center justify-between pt-4 border-t border-surface-subtle">
-                {[
-                  { day: bi("Mon", "T2"), done: true, today: false },
-                  { day: bi("Tue", "T3"), done: true, today: false },
-                  { day: bi("Wed", "T4"), done: true, today: false },
-                  { day: bi("Thu", "T5"), done: true, today: false },
-                  { day: bi("Fri", "T6"), done: true, today: true },
-                  { day: bi("Sat", "T7"), done: false, today: false },
-                  { day: bi("Sun", "CN"), done: false, today: false },
-                ].map((item, idx) => (
-                  <div key={idx} className="flex flex-col items-center gap-1">
-                    <span
-                      className={`font-label-sm text-label-sm ${
-                        item.today ? "font-bold text-accent-forest" : "text-text-muted"
-                      }`}
+                {stats.weeklyDays.map((item) => {
+                  const dayLabels = [
+                    bi("Mon", "T2"),
+                    bi("Tue", "T3"),
+                    bi("Wed", "T4"),
+                    bi("Thu", "T5"),
+                    bi("Fri", "T6"),
+                    bi("Sat", "T7"),
+                    bi("Sun", "CN"),
+                  ];
+                  return (
+                    <div
+                      key={item.dateStr}
+                      title={`${item.dateStr}: ${item.words} ${bi("words", "từ")}`}
+                      className="flex flex-col items-center gap-1"
                     >
-                      {item.day}
-                    </span>
-                    {item.today ? (
-                      <div className="w-8 h-8 rounded-full bg-accent-electric text-accent-forest font-bold flex items-center justify-center text-[13px] shadow">
-                        ✓
-                      </div>
-                    ) : item.done ? (
-                      <div className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center text-[12px] font-bold">
-                        ✓
-                      </div>
-                    ) : (
-                      <div className="w-8 h-8 rounded-full bg-surface-subtle text-text-muted flex items-center justify-center text-[12px]">
-                        •
-                      </div>
-                    )}
-                  </div>
-                ))}
+                      <span
+                        className={`font-label-sm text-label-sm ${
+                          item.isToday ? "font-bold text-accent-forest" : "text-text-muted"
+                        }`}
+                      >
+                        {dayLabels[item.dayIndex]}
+                      </span>
+                      {item.isToday && item.done ? (
+                        <div className="w-8 h-8 rounded-full bg-accent-electric text-accent-forest font-bold flex items-center justify-center text-[13px] shadow">
+                          ✓
+                        </div>
+                      ) : item.isToday ? (
+                        <div className="w-8 h-8 rounded-full bg-surface-subtle ring-2 ring-accent-forest text-accent-forest font-bold flex items-center justify-center text-[12px]">
+                          •
+                        </div>
+                      ) : item.done ? (
+                        <div className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center text-[12px] font-bold">
+                          ✓
+                        </div>
+                      ) : (
+                        <div className="w-8 h-8 rounded-full bg-surface-subtle text-text-muted flex items-center justify-center text-[12px]">
+                          •
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
-            {/* Intuitive 30-Day Calendar Heatmap Grid (Wise Calendar Matrix) */}
+            {/* Intuitive Monthly Calendar Heatmap Grid (100% Real Data from study_logs) */}
             <div className="md:col-span-8 bg-surface-card rounded-2xl p-6 shadow-sm flex flex-col justify-between">
               <div className="flex flex-col gap-5">
                 {/* Header with Title & KPI Trend Badge + Legend */}
@@ -575,18 +634,31 @@ export default function HomePage() {
                     <div className="flex items-center gap-2">
                       <span className="w-2.5 h-2.5 rounded-full bg-primary animate-pulse" />
                       <span className="font-label-md text-label-md uppercase tracking-wider text-text-muted">
-                        {bi("30-Day Review & Activity Log", "Nhật ký ôn tập & Hoạt động 30 ngày")}
+                        {bi("Monthly Review & Activity Log", "Nhật ký ôn tập & Hoạt động trong tháng")}
                       </span>
                     </div>
                     <div className="flex items-baseline gap-3 mt-1 flex-wrap">
                       <h4 className="font-headline-md text-headline-md text-accent-forest font-extrabold">
                         {bi("This month:", "Tháng này:")}{" "}
-                        <span className="text-primary">{bi("642 words", "642 từ")}</span>
+                        <span className="text-primary tabular-nums">
+                          {bi(`${stats.monthlyWords} words`, `${stats.monthlyWords} từ`)}
+                        </span>
                       </h4>
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm font-bold">
-                        <span className="material-symbols-outlined text-[14px]">trending_up</span>
-                        {bi("+18.4% vs last month", "+18.4% so với tháng trước")}
-                      </span>
+                      {stats.monthGrowthPercent !== null ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm font-bold">
+                          <span className="material-symbols-outlined text-[14px]">
+                            {stats.monthGrowthPercent >= 0 ? "trending_up" : "trending_down"}
+                          </span>
+                          {stats.monthGrowthPercent >= 0 ? "+" : ""}
+                          {stats.monthGrowthPercent}% {bi("vs last month", "so với tháng trước")}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-subtle text-text-muted font-label-sm text-label-sm font-semibold">
+                          {stats.monthlyWords > 0
+                            ? bi("Active this month", "Đang hoạt động tháng này")
+                            : bi("Start your first session today!", "Bắt đầu phiên học đầu tiên hôm nay!")}
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -616,180 +688,114 @@ export default function HomePage() {
                   <div className="min-w-[560px] bg-surface-canvas/90 p-4 rounded-xl border border-hairline-border flex flex-col gap-2.5">
                     {/* Weekday Column Headers */}
                     <div className="grid grid-cols-7 gap-2 text-center text-label-sm font-bold text-text-muted uppercase tracking-wider pb-1 border-b border-hairline-border/60">
-                      <div>{bi("Mon", "T2")}</div>
-                      <div>{bi("Tue", "T3")}</div>
-                      <div>{bi("Wed", "T4")}</div>
-                      <div>{bi("Thu", "T5")}</div>
-                      <div className="text-primary font-extrabold">{bi("Fri", "T6")}</div>
-                      <div>{bi("Sat", "T7")}</div>
-                      <div>{bi("Sun", "CN")}</div>
+                      {[
+                        bi("Mon", "T2"),
+                        bi("Tue", "T3"),
+                        bi("Wed", "T4"),
+                        bi("Thu", "T5"),
+                        bi("Fri", "T6"),
+                        bi("Sat", "T7"),
+                        bi("Sun", "CN"),
+                      ].map((label, idx) => (
+                        <div
+                          key={idx}
+                          className={idx === stats.todayWeekdayIndex ? "text-primary font-extrabold" : ""}
+                        >
+                          {label}
+                        </div>
+                      ))}
                     </div>
 
-                    {/* Calendar Days Grid (30 Days) */}
+                    {/* Dynamic Calendar Days Grid (Current Month) */}
                     <div className="grid grid-cols-7 gap-2">
-                      {/* Tuần 1: Ngày 1 - 7 */}
-                      <div className="h-11 rounded-lg bg-secondary-fixed hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer group relative shadow-xs" title="Ngày 1: 8 từ">
-                        <span className="text-[10px] font-bold text-accent-forest/70">1</span>
-                        <span className="text-[11px] font-extrabold text-accent-forest text-right">8</span>
-                      </div>
-                      <div className="h-11 rounded-lg bg-primary-container hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer group relative shadow-xs" title="Ngày 2: 18 từ">
-                        <span className="text-[10px] font-bold text-accent-forest/70">2</span>
-                        <span className="text-[11px] font-extrabold text-accent-forest text-right">18</span>
-                      </div>
-                      <div className="h-11 rounded-lg bg-primary-container hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer group relative shadow-xs" title="Ngày 3: 28 từ">
-                        <span className="text-[10px] font-bold text-accent-forest/70">3</span>
-                        <span className="text-[11px] font-extrabold text-accent-forest text-right">28</span>
-                      </div>
-                      <div className="h-11 rounded-lg bg-surface-subtle hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer border border-hairline-border" title="Ngày 4: 0 từ (Nghỉ)">
-                        <span className="text-[10px] font-medium text-text-muted">4</span>
-                        <span className="text-[11px] font-bold text-text-muted/60 text-right">-</span>
-                      </div>
-                      <div className="h-11 rounded-lg bg-secondary-fixed hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer group relative shadow-xs" title="Ngày 5: 15 từ">
-                        <span className="text-[10px] font-bold text-accent-forest/70">5</span>
-                        <span className="text-[11px] font-extrabold text-accent-forest text-right">15</span>
-                      </div>
-                      <div className="h-11 rounded-lg bg-accent-forest hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer group relative shadow-sm" title="Ngày 6: 32 từ">
-                        <span className="text-[10px] font-bold text-on-primary/70">6</span>
-                        <span className="text-[11px] font-extrabold text-primary-container text-right">32</span>
-                      </div>
-                      <div className="h-11 rounded-lg bg-accent-forest hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer group relative shadow-sm" title="Ngày 7: 48 từ (Kỷ lục)">
-                        <span className="text-[10px] font-bold text-on-primary/70">7</span>
-                        <span className="text-[11px] font-extrabold text-accent-electric text-right">48</span>
-                      </div>
+                      {Array.from({ length: stats.leadingOffset }).map((_, idx) => (
+                        <div
+                          key={`lead-${idx}`}
+                          className="h-11 rounded-lg bg-transparent border border-dashed border-hairline-border/50 opacity-25 select-none"
+                        />
+                      ))}
 
-                      {/* Tuần 2: Ngày 8 - 14 */}
-                      <div className="h-11 rounded-lg bg-secondary-fixed hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer group relative shadow-xs" title="Ngày 8: 9 từ">
-                        <span className="text-[10px] font-bold text-accent-forest/70">8</span>
-                        <span className="text-[11px] font-extrabold text-accent-forest text-right">9</span>
-                      </div>
-                      <div className="h-11 rounded-lg bg-primary-container hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer group relative shadow-xs" title="Ngày 9: 25 từ">
-                        <span className="text-[10px] font-bold text-accent-forest/70">9</span>
-                        <span className="text-[11px] font-extrabold text-accent-forest text-right">25</span>
-                      </div>
-                      <div className="h-11 rounded-lg bg-primary-container hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer group relative shadow-xs" title="Ngày 10: 20 từ">
-                        <span className="text-[10px] font-bold text-accent-forest/70">10</span>
-                        <span className="text-[11px] font-extrabold text-accent-forest text-right">20</span>
-                      </div>
-                      <div className="h-11 rounded-lg bg-primary-container hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer group relative shadow-xs" title="Ngày 11: 19 từ">
-                        <span className="text-[10px] font-bold text-accent-forest/70">11</span>
-                        <span className="text-[11px] font-extrabold text-accent-forest text-right">19</span>
-                      </div>
-                      <div className="h-11 rounded-lg bg-secondary-fixed hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer group relative shadow-xs" title="Ngày 12: 12 từ">
-                        <span className="text-[10px] font-bold text-accent-forest/70">12</span>
-                        <span className="text-[11px] font-extrabold text-accent-forest text-right">12</span>
-                      </div>
-                      <div className="h-11 rounded-lg bg-accent-forest hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer group relative shadow-sm" title="Ngày 13: 38 từ">
-                        <span className="text-[10px] font-bold text-on-primary/70">13</span>
-                        <span className="text-[11px] font-extrabold text-primary-container text-right">38</span>
-                      </div>
-                      <div className="h-11 rounded-lg bg-surface-subtle hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer border border-hairline-border" title="Ngày 14: 0 từ">
-                        <span className="text-[10px] font-medium text-text-muted">14</span>
-                        <span className="text-[11px] font-bold text-text-muted/60 text-right">-</span>
-                      </div>
+                      {stats.monthCalendar.map((day) => {
+                        if (day.isToday) {
+                          return (
+                            <div
+                              key={day.dateStr}
+                              className="h-11 rounded-lg bg-accent-forest p-1.5 flex flex-col justify-between cursor-pointer relative ring-2 ring-accent-electric ring-offset-2 ring-offset-surface-canvas shadow-md transform scale-[1.03] z-10"
+                              title={bi(
+                                `Today (${day.dateStr}): ${day.words} words`,
+                                `Hôm nay (${day.dateStr}): ${day.words} từ`
+                              )}
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="text-[10px] font-extrabold text-accent-electric">
+                                  {day.dayOfMonth}
+                                </span>
+                                <span className="w-1.5 h-1.5 rounded-full bg-accent-electric animate-ping" />
+                              </div>
+                              <div className="flex items-baseline justify-between">
+                                <span className="text-[9px] font-bold text-primary-container uppercase tracking-tight">
+                                  {bi("Now", "Nay")}
+                                </span>
+                                <span className="text-[11px] font-black text-accent-electric text-right tabular-nums">
+                                  {day.words}
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        }
 
-                      {/* Tuần 3: Ngày 15 - 21 */}
-                      <div className="h-11 rounded-lg bg-primary-container hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer group relative shadow-xs" title="Ngày 15: 22 từ">
-                        <span className="text-[10px] font-bold text-accent-forest/70">15</span>
-                        <span className="text-[11px] font-extrabold text-accent-forest text-right">22</span>
-                      </div>
-                      <div className="h-11 rounded-lg bg-primary-container hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer group relative shadow-xs" title="Ngày 16: 28 từ">
-                        <span className="text-[10px] font-bold text-accent-forest/70">16</span>
-                        <span className="text-[11px] font-extrabold text-accent-forest text-right">28</span>
-                      </div>
-                      <div className="h-11 rounded-lg bg-accent-forest hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer group relative shadow-sm" title="Ngày 17: 42 từ">
-                        <span className="text-[10px] font-bold text-on-primary/70">17</span>
-                        <span className="text-[11px] font-extrabold text-primary-container text-right">42</span>
-                      </div>
-                      <div className="h-11 rounded-lg bg-secondary-fixed hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer group relative shadow-xs" title="Ngày 18: 14 từ">
-                        <span className="text-[10px] font-bold text-accent-forest/70">18</span>
-                        <span className="text-[11px] font-extrabold text-accent-forest text-right">14</span>
-                      </div>
-                      <div className="h-11 rounded-lg bg-primary-container hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer group relative shadow-xs" title="Ngày 19: 25 từ">
-                        <span className="text-[10px] font-bold text-accent-forest/70">19</span>
-                        <span className="text-[11px] font-extrabold text-accent-forest text-right">25</span>
-                      </div>
-                      <div className="h-11 rounded-lg bg-primary-container hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer group relative shadow-xs" title="Ngày 20: 30 từ">
-                        <span className="text-[10px] font-bold text-accent-forest/70">20</span>
-                        <span className="text-[11px] font-extrabold text-accent-forest text-right">30</span>
-                      </div>
-                      <div className="h-11 rounded-lg bg-secondary-fixed hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer group relative shadow-xs" title="Ngày 21: 11 từ">
-                        <span className="text-[10px] font-bold text-accent-forest/70">21</span>
-                        <span className="text-[11px] font-extrabold text-accent-forest text-right">11</span>
-                      </div>
+                        const bgClass =
+                          day.intensity === 3
+                            ? "bg-accent-forest shadow-sm"
+                            : day.intensity === 2
+                            ? "bg-primary-container shadow-xs"
+                            : day.intensity === 1
+                            ? "bg-secondary-fixed shadow-xs"
+                            : "bg-surface-subtle border border-hairline-border";
 
-                      {/* Tuần 4: Ngày 22 - 28 */}
-                      <div className="h-11 rounded-lg bg-accent-forest hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer group relative shadow-sm" title="Ngày 22: 31 từ">
-                        <span className="text-[10px] font-bold text-on-primary/70">22</span>
-                        <span className="text-[11px] font-extrabold text-primary-container text-right">31</span>
-                      </div>
-                      <div className="h-11 rounded-lg bg-secondary-fixed hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer group relative shadow-xs" title="Ngày 23: 10 từ">
-                        <span className="text-[10px] font-bold text-accent-forest/70">23</span>
-                        <span className="text-[11px] font-extrabold text-accent-forest text-right">10</span>
-                      </div>
+                        const dayNumClass =
+                          day.intensity === 3
+                            ? "text-on-primary/70 font-bold"
+                            : day.intensity > 0
+                            ? "text-accent-forest/70 font-bold"
+                            : "text-text-muted font-medium";
 
-                      {/* Hôm nay: T6 Ngày 24 (Pulsing ring + nổi bật) */}
-                      <div
-                        className="h-11 rounded-lg bg-accent-forest p-1.5 flex flex-col justify-between cursor-pointer relative ring-2 ring-accent-electric ring-offset-2 ring-offset-surface-canvas shadow-md transform scale-[1.03] z-10"
-                        title={bi("Today: 35 words", "Hôm nay: 35 từ")}
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-extrabold text-accent-electric">24</span>
-                          <span className="w-1.5 h-1.5 rounded-full bg-accent-electric animate-ping" />
-                        </div>
-                        <div className="flex items-baseline justify-between">
-                          <span className="text-[9px] font-bold text-primary-container uppercase tracking-tight">
-                            {bi("Now", "Nay")}
-                          </span>
-                          <span className="text-[11px] font-black text-accent-electric text-right">35</span>
-                        </div>
-                      </div>
+                        const countClass =
+                          day.intensity === 3
+                            ? "text-primary-container font-extrabold"
+                            : day.intensity > 0
+                            ? "text-accent-forest font-extrabold"
+                            : "text-text-muted/60 font-bold";
 
-                      <div className="h-11 rounded-lg bg-primary-container hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer group relative shadow-xs" title="Ngày 25: 24 từ">
-                        <span className="text-[10px] font-bold text-accent-forest/70">25</span>
-                        <span className="text-[11px] font-extrabold text-accent-forest text-right">24</span>
-                      </div>
-                      <div className="h-11 rounded-lg bg-primary-container hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer group relative shadow-xs" title="Ngày 26: 21 từ">
-                        <span className="text-[10px] font-bold text-accent-forest/70">26</span>
-                        <span className="text-[11px] font-extrabold text-accent-forest text-right">21</span>
-                      </div>
-                      <div className="h-11 rounded-lg bg-primary-container hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer group relative shadow-xs" title="Ngày 27: 26 từ">
-                        <span className="text-[10px] font-bold text-accent-forest/70">27</span>
-                        <span className="text-[11px] font-extrabold text-accent-forest text-right">26</span>
-                      </div>
-                      <div className="h-11 rounded-lg bg-surface-subtle hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer border border-hairline-border" title="Ngày 28: Kế hoạch 14 từ">
-                        <span className="text-[10px] font-medium text-text-muted">28</span>
-                        <span className="text-[11px] font-bold text-text-muted/60 text-right">--</span>
-                      </div>
+                        return (
+                          <div
+                            key={day.dateStr}
+                            className={`h-11 rounded-lg ${bgClass} hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer`}
+                            title={
+                              day.isFuture
+                                ? `${day.dateStr}`
+                                : `${day.dateStr}: ${day.words} ${bi("words", "từ")}`
+                            }
+                          >
+                            <span className={`text-[10px] ${dayNumClass}`}>{day.dayOfMonth}</span>
+                            <span className={`text-[11px] text-right tabular-nums ${countClass}`}>
+                              {day.isFuture ? "--" : day.words > 0 ? day.words : "-"}
+                            </span>
+                          </div>
+                        );
+                      })}
 
-                      {/* Tuần 5: Ngày 29 - 30 + ô trống cuối tháng */}
-                      <div className="h-11 rounded-lg bg-surface-subtle hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer border border-hairline-border" title="Ngày 29: Kế hoạch 18 từ">
-                        <span className="text-[10px] font-medium text-text-muted">29</span>
-                        <span className="text-[11px] font-bold text-text-muted/60 text-right">--</span>
-                      </div>
-                      <div className="h-11 rounded-lg bg-surface-subtle hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer border border-hairline-border" title="Ngày 30: Kế hoạch 20 từ">
-                        <span className="text-[10px] font-medium text-text-muted">30</span>
-                        <span className="text-[11px] font-bold text-text-muted/60 text-right">--</span>
-                      </div>
-                      <div className="h-11 rounded-lg bg-transparent border border-dashed border-hairline-border flex items-center justify-center opacity-30 select-none">
-                        <span className="text-[10px] text-text-muted">1</span>
-                      </div>
-                      <div className="h-11 rounded-lg bg-transparent border border-dashed border-hairline-border flex items-center justify-center opacity-30 select-none">
-                        <span className="text-[10px] text-text-muted">2</span>
-                      </div>
-                      <div className="h-11 rounded-lg bg-transparent border border-dashed border-hairline-border flex items-center justify-center opacity-30 select-none">
-                        <span className="text-[10px] text-text-muted">3</span>
-                      </div>
-                      <div className="h-11 rounded-lg bg-transparent border border-dashed border-hairline-border flex items-center justify-center opacity-30 select-none">
-                        <span className="text-[10px] text-text-muted">4</span>
-                      </div>
-                      <div className="h-11 rounded-lg bg-transparent border border-dashed border-hairline-border flex items-center justify-center opacity-30 select-none">
-                        <span className="text-[10px] text-text-muted">5</span>
-                      </div>
+                      {Array.from({ length: stats.trailingEmptySlots }).map((_, idx) => (
+                        <div
+                          key={`trail-${idx}`}
+                          className="h-11 rounded-lg bg-transparent border border-dashed border-hairline-border/50 opacity-25 select-none"
+                        />
+                      ))}
                     </div>
                   </div>
                 </div>
 
-                {/* Weekly Goal Progress & 3 FinTech Key Metrics */}
+                {/* Weekly Goal Progress & 3 Real Key Metrics */}
                 <div className="flex flex-col gap-3 pt-3 border-t border-surface-subtle">
                   {/* Weekly Goal Bar */}
                   <div className="flex flex-col gap-1.5">
@@ -799,17 +805,23 @@ export default function HomePage() {
                         <span className="font-label-md text-label-md font-bold text-accent-forest">
                           {bi("Weekly Goal:", "Mục tiêu tuần:")}
                         </span>
-                        <span className="font-label-md text-label-md text-text-muted">
-                          <strong className="text-accent-forest">150</strong> / {bi("200 words", "200 từ vựng")}
+                        <span className="font-label-md text-label-md text-text-muted tabular-nums">
+                          <strong className="text-accent-forest">{stats.weeklyWords}</strong> /{" "}
+                          {bi(`${stats.weeklyGoal} words`, `${stats.weeklyGoal} từ vựng`)}
                         </span>
                       </div>
-                      <span className="px-2.5 py-0.5 rounded-full bg-primary-container text-accent-forest font-label-sm text-label-sm font-bold">
-                        {bi("75% completed", "75% hoàn thành")}
+                      <span className="px-2.5 py-0.5 rounded-full bg-primary-container text-accent-forest font-label-sm text-label-sm font-bold tabular-nums">
+                        {bi(`${stats.weeklyGoalPercent}% completed`, `${stats.weeklyGoalPercent}% hoàn thành`)}
                       </span>
                     </div>
                     <div className="w-full h-2.5 rounded-full bg-surface-subtle overflow-hidden p-0.5 flex gap-1">
-                      <div className="h-full bg-primary rounded-full transition-all" style={{ width: "75%" }} />
-                      <div className="h-full bg-outline-variant/30 rounded-full flex-1" />
+                      <div
+                        className="h-full bg-primary rounded-full transition-all duration-300"
+                        style={{ width: `${stats.weeklyGoalPercent}%` }}
+                      />
+                      {stats.weeklyGoalPercent < 100 && (
+                        <div className="h-full bg-outline-variant/30 rounded-full flex-1" />
+                      )}
                     </div>
                   </div>
 
@@ -819,15 +831,15 @@ export default function HomePage() {
                       <span className="font-label-sm text-label-sm text-text-muted">
                         {bi("Monthly words", "Tổng từ tháng")}
                       </span>
-                      <span className="font-label-lg text-label-lg font-extrabold text-accent-forest">
-                        {bi("642 words", "642 từ")}
+                      <span className="font-label-lg text-label-lg font-extrabold text-accent-forest tabular-nums">
+                        {bi(`${stats.monthlyWords} words`, `${stats.monthlyWords} từ`)}
                       </span>
                     </div>
                     <div className="bg-surface-canvas p-2.5 rounded-xl border border-hairline-border flex items-center justify-between">
                       <span className="font-label-sm text-label-sm text-text-muted">
                         {bi("Streak", "Chuỗi ngày")}
                       </span>
-                      <span className="font-label-lg text-label-lg font-extrabold text-error inline-flex items-center gap-1">
+                      <span className="font-label-lg text-label-lg font-extrabold text-error inline-flex items-center gap-1 tabular-nums">
                         <span className="material-symbols-outlined text-[15px]">local_fire_department</span>
                         {bi(`${displayStreak} days`, `${displayStreak} ngày`)}
                       </span>
@@ -836,7 +848,9 @@ export default function HomePage() {
                       <span className="font-label-sm text-label-sm text-text-muted">
                         {bi("Retention rate", "Tỷ lệ nhớ")}
                       </span>
-                      <span className="font-label-lg text-label-lg font-extrabold text-primary">91.2%</span>
+                      <span className="font-label-lg text-label-lg font-extrabold text-primary tabular-nums">
+                        {stats.retentionRate !== null ? `${stats.retentionRate}%` : "—"}
+                      </span>
                     </div>
                   </div>
                 </div>

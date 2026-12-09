@@ -5,9 +5,24 @@ import { INITIAL_DECKS, DeckItem } from "@/lib/data/roadmaps";
 import { soundFX } from "@/lib/audio";
 import { getTodayString, SrsScheduleResult } from "@/lib/srs-engine";
 import { findMatchingCardIndex } from "@/lib/importer/card-matching";
+import {
+  RemoteSrsProgressRecord,
+  upsertCardSrsProgress,
+  resetCardsSrsProgress,
+} from "@/lib/supabase/progress-sync";
+import {
+  RemoteUserDeck,
+  RemoteUserCard,
+  upsertUserDeck,
+  deleteUserDeckRemote,
+  upsertUserCard,
+  upsertUserCardsBatch,
+  deleteUserCardsRemote,
+} from "@/lib/supabase/decks-sync";
 
 interface SrsSaverState {
   decks: DeckItem[];
+  syncedUserId: string | null;
   savedNotification: { word: string; meaning: string } | null;
 
   saveWordToSrs: (params: {
@@ -21,7 +36,17 @@ interface SrsSaverState {
     deckId?: string;
   }) => CardItem;
 
-  updateCardSrs: (cardId: string, schedule: SrsScheduleResult) => void;
+  updateCardSrs: (cardId: string, schedule: SrsScheduleResult, isCorrect?: boolean) => void;
+
+  hydrateSrsFromRemote: (userId: string, records: RemoteSrsProgressRecord[]) => void;
+
+  hydrateCustomDecksFromRemote: (
+    userId: string,
+    remoteDecks: RemoteUserDeck[],
+    remoteCards: RemoteUserCard[]
+  ) => void;
+
+  resetSrsProgressLocal: () => void;
 
   addCardToDeck: (deckId: string, cardData: Omit<CardItem, "id" | "deckId">) => CardItem;
 
@@ -55,6 +80,7 @@ export const useSrsSaver = create<SrsSaverState>()(
   persist(
     (set, get) => ({
       decks: INITIAL_DECKS,
+      syncedUserId: null,
       savedNotification: null,
 
       saveWordToSrs: ({
@@ -101,6 +127,11 @@ export const useSrsSaver = create<SrsSaverState>()(
           savedNotification: { word: newCard.word, meaning: newCard.meaning },
         });
 
+        const uid = get().syncedUserId;
+        if (uid) {
+          void upsertUserCard(uid, newCard);
+        }
+
         setTimeout(() => {
           set({ savedNotification: null });
         }, 3500);
@@ -108,23 +139,158 @@ export const useSrsSaver = create<SrsSaverState>()(
         return newCard;
       },
 
-      updateCardSrs: (cardId: string, schedule: SrsScheduleResult) => {
+      updateCardSrs: (cardId: string, schedule: SrsScheduleResult, isCorrect?: boolean) => {
         const todayStr = getTodayString();
+        let matchedDeckId = "personal-my-words";
         set((state) => ({
           decks: state.decks.map((deck) => ({
             ...deck,
-            cards: deck.cards.map((c) =>
-              c.id === cardId
-                ? {
-                    ...c,
-                    srsLevel: schedule.newLevel,
-                    lastReviewedAt: todayStr,
-                    nextReviewDate: schedule.nextReviewDate,
-                  }
-                : c
-            ),
+            cards: deck.cards.map((c) => {
+              if (c.id === cardId) {
+                matchedDeckId = deck.id;
+                return {
+                  ...c,
+                  srsLevel: schedule.newLevel,
+                  lastReviewedAt: todayStr,
+                  nextReviewDate: schedule.nextReviewDate,
+                };
+              }
+              return c;
+            }),
           })),
         }));
+
+        const uid = get().syncedUserId;
+        if (uid) {
+          void upsertCardSrsProgress(uid, {
+            cardId,
+            deckId: matchedDeckId,
+            srsLevel: schedule.newLevel,
+            nextReviewDate: schedule.nextReviewDate,
+            isCorrect,
+          });
+        }
+      },
+
+      hydrateSrsFromRemote: (userId: string, records: RemoteSrsProgressRecord[]) => {
+        const progressMap = new Map<string, RemoteSrsProgressRecord>();
+        for (const rec of records) {
+          progressMap.set(rec.card_id, rec);
+        }
+
+        set((state) => ({
+          syncedUserId: userId,
+          decks: state.decks.map((deck) => ({
+            ...deck,
+            cards: deck.cards.map((card) => {
+              const remote = progressMap.get(card.id);
+              if (remote) {
+                return {
+                  ...card,
+                  srsLevel: remote.srs_level,
+                  nextReviewDate: remote.next_review_date,
+                  lastReviewedAt: remote.last_reviewed_at
+                    ? remote.last_reviewed_at.split("T")[0]
+                    : undefined,
+                };
+              }
+              // Reset tiến độ SRS cũ nếu user mới chưa học thẻ này (tránh lẫn tiến độ giữa 2 tài khoản)
+              return {
+                ...card,
+                srsLevel: 0,
+                lastReviewedAt: undefined,
+                nextReviewDate: "",
+              };
+            }),
+          })),
+        }));
+      },
+
+      hydrateCustomDecksFromRemote: (
+        userId: string,
+        remoteDecks: RemoteUserDeck[],
+        remoteCards: RemoteUserCard[]
+      ) => {
+        // Bắt đầu từ bản sao sạch của INITIAL_DECKS để không lẫn bộ từ giữa các tài khoản
+        const baseDecks: DeckItem[] = INITIAL_DECKS.map((d) => ({
+          ...d,
+          cards: d.cards.map((c) => ({ ...c })),
+        }));
+
+        const deckMap = new Map<string, DeckItem>();
+        for (const d of baseDecks) {
+          deckMap.set(d.id, d);
+        }
+
+        const customDecks: DeckItem[] = [];
+        for (const rd of remoteDecks) {
+          const existing = deckMap.get(rd.id);
+          if (existing) {
+            existing.name = rd.name;
+            existing.tag = rd.tag;
+            existing.level = rd.level;
+            existing.description = rd.description;
+            existing.coverGradient = rd.cover_gradient;
+          } else {
+            const created: DeckItem = {
+              id: rd.id,
+              name: rd.name,
+              category: rd.category === "roadmap" ? "roadmap" : "personal",
+              tag: rd.tag,
+              level: rd.level,
+              description: rd.description,
+              coverGradient: rd.cover_gradient,
+              cards: [],
+            };
+            deckMap.set(created.id, created);
+            customDecks.push(created);
+          }
+        }
+
+        for (const rc of remoteCards) {
+          const targetDeck = deckMap.get(rc.deck_id) || deckMap.get("personal-my-words");
+          if (!targetDeck) continue;
+          const cardObj: CardItem = {
+            id: rc.id,
+            deckId: targetDeck.id,
+            word: rc.word,
+            phoneticIpa: rc.phonetic_ipa || "",
+            meaning: rc.meaning,
+            partOfSpeech: rc.part_of_speech || "",
+            cefrLevel: rc.cefr_level || undefined,
+            exampleEn: rc.example_en || "",
+            exampleVi: rc.example_vi || "",
+            imageUrl: rc.image_url || undefined,
+            srsLevel: 0,
+            nextReviewDate: "",
+          };
+          const existingIdx = targetDeck.cards.findIndex((c) => c.id === cardObj.id);
+          if (existingIdx !== -1) {
+            targetDeck.cards[existingIdx] = cardObj;
+          } else {
+            targetDeck.cards.unshift(cardObj);
+          }
+        }
+
+        set({
+          syncedUserId: userId,
+          decks: [...customDecks, ...baseDecks],
+        });
+      },
+
+      resetSrsProgressLocal: () => {
+        set({
+          syncedUserId: null,
+          decks: INITIAL_DECKS.map((d) => ({
+            ...d,
+            cards: d.cards.map((c) => ({
+              ...c,
+              srsLevel: 0,
+              lastReviewedAt: undefined,
+              nextReviewDate: "",
+            })),
+          })),
+        });
       },
 
       addCardToDeck: (deckId: string, cardData) => {
@@ -141,21 +307,36 @@ export const useSrsSaver = create<SrsSaverState>()(
         }));
 
         soundFX.playCorrect();
+        const uid = get().syncedUserId;
+        if (uid) {
+          void upsertUserCard(uid, newCard);
+        }
         return newCard;
       },
 
       updateCardInDeck: (deckId, cardId, updatedFields) => {
+        let updatedCard: CardItem | null = null;
         set((state) => ({
           decks: state.decks.map((d) =>
             d.id === deckId
               ? {
                   ...d,
-                  cards: d.cards.map((c) => (c.id === cardId ? { ...c, ...updatedFields } : c)),
+                  cards: d.cards.map((c) => {
+                    if (c.id === cardId) {
+                      updatedCard = { ...c, ...updatedFields };
+                      return updatedCard;
+                    }
+                    return c;
+                  }),
                 }
               : d
           ),
         }));
         soundFX.playCorrect();
+        const uid = get().syncedUserId;
+        if (uid && updatedCard) {
+          void upsertUserCard(uid, updatedCard);
+        }
       },
 
       bulkDeleteCardsFromDeck: (deckId, cardIds) => {
@@ -166,6 +347,10 @@ export const useSrsSaver = create<SrsSaverState>()(
           ),
         }));
         soundFX.playWrong();
+        const uid = get().syncedUserId;
+        if (uid && cardIds.length > 0) {
+          void deleteUserCardsRemote(uid, cardIds);
+        }
       },
 
       bulkResetCardsSrs: (deckId, cardIds) => {
@@ -190,6 +375,10 @@ export const useSrsSaver = create<SrsSaverState>()(
           ),
         }));
         soundFX.playCorrect();
+        const uid = get().syncedUserId;
+        if (uid && cardIds.length > 0) {
+          void resetCardsSrsProgress(uid, cardIds);
+        }
       },
 
       bulkImportCardsToDeck: (deckId, newCardsData, duplicateMode) => {
@@ -287,6 +476,13 @@ export const useSrsSaver = create<SrsSaverState>()(
         });
 
         soundFX.playCorrect();
+        const uid = get().syncedUserId;
+        if (uid && (addedCount > 0 || updatedCount > 0)) {
+          const updatedDeck = get().decks.find((d) => d.id === deckId);
+          if (updatedDeck) {
+            void upsertUserCardsBatch(uid, updatedDeck.cards);
+          }
+        }
         return { addedCount, updatedCount, skippedCount };
       },
 
@@ -296,6 +492,10 @@ export const useSrsSaver = create<SrsSaverState>()(
             d.id === deckId ? { ...d, cards: d.cards.filter((c) => c.id !== cardId) } : d
           ),
         }));
+        const uid = get().syncedUserId;
+        if (uid) {
+          void deleteUserCardsRemote(uid, [cardId]);
+        }
       },
 
       createDeck: ({ name, tag, level, description }) => {
@@ -315,6 +515,10 @@ export const useSrsSaver = create<SrsSaverState>()(
         }));
 
         soundFX.playCorrect();
+        const uid = get().syncedUserId;
+        if (uid) {
+          void upsertUserDeck(uid, newDeck);
+        }
         return newDeck;
       },
 
@@ -329,6 +533,10 @@ export const useSrsSaver = create<SrsSaverState>()(
         }));
 
         soundFX.playWrong();
+        const uid = get().syncedUserId;
+        if (uid) {
+          void deleteUserDeckRemote(uid, deckId);
+        }
         return true;
       },
 
@@ -336,6 +544,9 @@ export const useSrsSaver = create<SrsSaverState>()(
     }),
     {
       name: "vocabapp-unified-decks-storage-v2",
+      partialize: (state) => ({
+        decks: state.decks,
+      }),
     }
   )
 );

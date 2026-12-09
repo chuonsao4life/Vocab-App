@@ -4,6 +4,14 @@ import * as React from "react";
 import { User } from "@supabase/supabase-js";
 import { createClient } from "@/utils/supabase/client";
 import { useGameStore } from "@/lib/store/use-game-store";
+import { useSrsSaver } from "@/lib/store/use-srs-saver";
+import {
+  fetchUserSrsProgress,
+  fetchStudyLogs,
+  insertStudyLog,
+  type StudyLogItem,
+} from "@/lib/supabase/progress-sync";
+import { fetchUserDecksAndCards } from "@/lib/supabase/decks-sync";
 
 export interface UserProfile {
   id: string;
@@ -31,6 +39,7 @@ interface AuthContextType {
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   syncGamificationDelta: (payload: GamificationSyncPayload) => Promise<void>;
+  logStudySession: (log: Omit<StudyLogItem, "id" | "created_at">) => Promise<void>;
 }
 
 const AuthContext = React.createContext<AuthContextType>({
@@ -40,6 +49,7 @@ const AuthContext = React.createContext<AuthContextType>({
   signOut: async () => {},
   refreshProfile: async () => {},
   syncGamificationDelta: async () => {},
+  logStudySession: async () => {},
 });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -74,7 +84,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             currentUser.user_metadata?.full_name ||
             currentUser.user_metadata?.name ||
             currentUser.email?.split("@")[0] ||
-            "Học viên";
+            "Learner";
           const metaAvatar =
             currentUser.user_metadata?.avatar_url ||
             currentUser.user_metadata?.picture ||
@@ -89,13 +99,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             display_name: metaName,
             avatar_url: metaAvatar,
             role: metaRole as "user" | "admin",
-            coins: 100,
-            streak_count: 1,
-            longest_streak: 1,
-            last_study_date: new Date().toISOString().split("T")[0],
+            coins: 0,
+            streak_count: 0,
+            longest_streak: 0,
+            last_study_date: null,
             streak_freeze_active: false,
           });
+          useGameStore.getState().syncEconomyFromProfile(0, 0, 0);
         }
+
+        // Hydrate bộ từ cá nhân, tiến độ SRS thật & nhật ký học thật từ Supabase song song
+        const [decksData, srsRows, logs] = await Promise.all([
+          fetchUserDecksAndCards(currentUser.id),
+          fetchUserSrsProgress(currentUser.id),
+          fetchStudyLogs(currentUser.id, 65),
+        ]);
+        if (decksData.available) {
+          useSrsSaver
+            .getState()
+            .hydrateCustomDecksFromRemote(currentUser.id, decksData.decks, decksData.cards);
+        }
+        useSrsSaver.getState().hydrateSrsFromRemote(currentUser.id, srsRows);
+        useGameStore.getState().setStudyLogs(logs);
       } catch (err) {
         console.error("Lỗi khi tải profile:", err);
       }
@@ -158,6 +183,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } else {
         setUser(null);
         setProfile(null);
+        useSrsSaver.getState().resetSrsProgressLocal();
+        useGameStore.getState().resetUserProgress();
       }
       setIsLoading(false);
     });
@@ -221,10 +248,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [user, supabase]
   );
 
+  const logStudySession = React.useCallback(
+    async (log: Omit<StudyLogItem, "id" | "created_at">) => {
+      if (!user) return;
+      const saved = await insertStudyLog(user.id, log);
+      if (saved) {
+        useGameStore.getState().appendStudyLog(saved);
+      }
+    },
+    [user]
+  );
+
   const handleSignOut = React.useCallback(async () => {
     await supabase.auth.signOut();
     setUser(null);
     setProfile(null);
+    useSrsSaver.getState().resetSrsProgressLocal();
+    useGameStore.getState().resetUserProgress();
     window.location.href = "/login";
   }, [supabase]);
 
@@ -237,6 +277,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signOut: handleSignOut,
         refreshProfile,
         syncGamificationDelta,
+        logStudySession,
       }}
     >
       {children}

@@ -4,6 +4,8 @@ import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useGameStore } from "@/lib/store/use-game-store";
+import { useAuth } from "@/components/auth/auth-provider";
+import { getTodayString } from "@/lib/srs-engine";
 import { useI18n } from "@/lib/i18n";
 import curriculumIndex from "@/data/grammar-curriculum-index.json";
 import {
@@ -93,7 +95,9 @@ export default function GrammarPage() {
 function GrammarPageContent() {
   const { bi } = useI18n();
   const searchParams = useSearchParams();
-  const { addCoins } = useGameStore();
+  const { addCoins, recordDailyActivity } = useGameStore();
+  const { syncGamificationDelta, logStudySession } = useAuth();
+  const loggedExercisesRef = React.useRef<Set<string>>(new Set());
 
   const allBooks = React.useMemo(() => curriculumIndex.books as BookSummary[], []);
 
@@ -1012,8 +1016,29 @@ function GrammarPageContent() {
                               data-testid="submit-btn"
                               onClick={() => {
                                 setCheckedAnswers((prev) => ({ ...prev, [ex.id]: true }));
-                                if (isAnswerCorrect(currentAnswer, ex.correctAnswer)) {
-                                  addCoins(ex.rewardCoins || 10);
+                                const answeredCorrect = isAnswerCorrect(currentAnswer, ex.correctAnswer);
+                                const reward = answeredCorrect ? ex.rewardCoins || 10 : 0;
+                                if (!loggedExercisesRef.current.has(ex.id)) {
+                                  loggedExercisesRef.current.add(ex.id);
+                                  if (reward > 0) {
+                                    addCoins(reward);
+                                  }
+                                  recordDailyActivity();
+                                  const store = useGameStore.getState();
+                                  void syncGamificationDelta({
+                                    coinsDelta: reward,
+                                    streakCount: store.currentStreak,
+                                    longestStreak: store.longestStreak,
+                                    lastStudyDate: getTodayString(),
+                                  });
+                                  void logStudySession({
+                                    activity_date: getTodayString(),
+                                    mode: "grammar",
+                                    words_reviewed: 1,
+                                    correct_count: answeredCorrect ? 1 : 0,
+                                    coins_earned: reward,
+                                    metadata: { unitId: activeUnitId, exerciseId: ex.id },
+                                  });
                                 }
                               }}
                               disabled={!currentAnswer.trim()}

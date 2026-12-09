@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { soundFX } from "@/lib/audio";
 import { calculateSrsRating, getTodayString, type SrsRating } from "@/lib/srs-engine";
+import type { StudyLogItem } from "@/lib/supabase/progress-sync";
 import { useSrsSaver } from "./use-srs-saver";
 
 export interface CardItem {
@@ -77,6 +78,8 @@ interface UserEconomyState {
   lastActiveDate: string | null;
   dailyReviewedCount: number;
   dailyGoal: number;
+  weeklyGoal: number;
+  studyLogs: StudyLogItem[];
   preferredSessionSize: SessionWordCount;
   equippedTheme: "default" | "cyberpunk" | "paper" | "midnight";
   ownedThemes: string[];
@@ -88,6 +91,10 @@ interface UserEconomyState {
   // Actions
   setSoundEnabled: (enabled: boolean) => void;
   setPreferredSessionSize: (size: SessionWordCount) => void;
+  setWeeklyGoal: (goal: number) => void;
+  setStudyLogs: (logs: StudyLogItem[]) => void;
+  appendStudyLog: (log: StudyLogItem) => void;
+  resetUserProgress: () => void;
   equipTheme: (theme: "default" | "cyberpunk" | "paper" | "midnight") => void;
   buyTheme: (themeId: string, costCoins: number) => boolean;
   startSession: (mode: GameMode, cards: CardItem[]) => void;
@@ -119,13 +126,15 @@ const HINT_REWARD_TIERS = [10, 8, 6, 3];
 export const useGameStore = create<UserEconomyState>()(
   persist(
     (set, get) => ({
-      coins: 240,
-      diamonds: 50,
-      currentStreak: 5,
-      longestStreak: 12,
-      lastActiveDate: new Date().toISOString().split("T")[0],
-      dailyReviewedCount: 10,
+      coins: 0,
+      diamonds: 0,
+      currentStreak: 0,
+      longestStreak: 0,
+      lastActiveDate: null,
+      dailyReviewedCount: 0,
       dailyGoal: 20,
+      weeklyGoal: 100,
+      studyLogs: [],
       preferredSessionSize: 10,
       equippedTheme: "default",
       ownedThemes: ["default"],
@@ -143,6 +152,48 @@ export const useGameStore = create<UserEconomyState>()(
         const normalized: SessionWordCount =
           size === "all" ? "all" : Math.max(1, Math.min(200, Math.floor(size)));
         set({ preferredSessionSize: normalized });
+      },
+
+      setWeeklyGoal: (goal) => {
+        set({ weeklyGoal: Math.max(10, Math.min(2000, Math.floor(goal))) });
+      },
+
+      setStudyLogs: (logs) => {
+        const today = getTodayString();
+        const reviewedToday = logs
+          .filter((l) => l.activity_date === today)
+          .reduce((sum, l) => sum + (l.words_reviewed || 0), 0);
+        set({
+          studyLogs: logs,
+          dailyReviewedCount: reviewedToday,
+        });
+      },
+
+      appendStudyLog: (log) => {
+        set((state) => {
+          const nextLogs = [log, ...state.studyLogs];
+          const today = getTodayString();
+          const reviewedToday = nextLogs
+            .filter((l) => l.activity_date === today)
+            .reduce((sum, l) => sum + (l.words_reviewed || 0), 0);
+          return {
+            studyLogs: nextLogs,
+            dailyReviewedCount: reviewedToday,
+          };
+        });
+      },
+
+      resetUserProgress: () => {
+        set({
+          coins: 0,
+          diamonds: 0,
+          currentStreak: 0,
+          longestStreak: 0,
+          lastActiveDate: null,
+          dailyReviewedCount: 0,
+          studyLogs: [],
+          session: null,
+        });
       },
 
       equipTheme: (theme) => {
@@ -223,8 +274,8 @@ export const useGameStore = create<UserEconomyState>()(
           schedule.level = opts.manualSrsLevel;
         }
 
-        // Ghi trực tiếp tiến độ học & SRS level mới vào kho từ useSrsSaver
-        useSrsSaver.getState().updateCardSrs(targetCard.id, schedule);
+        // Ghi trực tiếp tiến độ học & SRS level mới vào kho từ useSrsSaver (và đồng bộ Supabase nếu đã đăng nhập)
+        useSrsSaver.getState().updateCardSrs(targetCard.id, schedule, isCorrect);
 
         const newLevel = schedule.newLevel;
         const newSrsLevelChanges = {
@@ -490,6 +541,7 @@ export const useGameStore = create<UserEconomyState>()(
         lastActiveDate: state.lastActiveDate,
         dailyReviewedCount: state.dailyReviewedCount,
         dailyGoal: state.dailyGoal,
+        weeklyGoal: state.weeklyGoal,
         preferredSessionSize: state.preferredSessionSize,
         equippedTheme: state.equippedTheme,
         ownedThemes: state.ownedThemes,

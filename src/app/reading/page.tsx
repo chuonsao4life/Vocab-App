@@ -3,6 +3,9 @@
 import * as React from "react";
 import { soundFX } from "@/lib/audio";
 import { useSrsSaver } from "@/lib/store/use-srs-saver";
+import { useGameStore } from "@/lib/store/use-game-store";
+import { useAuth } from "@/components/auth/auth-provider";
+import { getTodayString } from "@/lib/srs-engine";
 import { useI18n } from "@/lib/i18n";
 
 interface VocabKey {
@@ -180,6 +183,8 @@ const SAMPLE_ARTICLES: ReadingArticle[] = [
 export default function ReadingLabPage() {
   const { bi } = useI18n();
   const { saveWordToSrs } = useSrsSaver();
+  const { addCoins, recordDailyActivity } = useGameStore();
+  const { syncGamificationDelta, logStudySession } = useAuth();
 
   // Active article
   const [currentArticleIndex, setCurrentArticleIndex] = React.useState(0);
@@ -316,8 +321,34 @@ export default function ReadingLabPage() {
   // Quiz submission
   const handleCheckQuiz = () => {
     soundFX.playGoal();
+    const wasSubmitted = isQuizSubmitted;
     setIsQuizSubmitted(true);
     setShowExplanation(true);
+
+    if (!wasSubmitted) {
+      const correctCount = article.questions.filter(
+        (q) => userAnswers[q.id] === q.correctValue
+      ).length;
+      const earned = correctCount > 0 ? 15 : 5;
+      addCoins(earned);
+      recordDailyActivity();
+      const store = useGameStore.getState();
+      void syncGamificationDelta({
+        coinsDelta: earned,
+        streakCount: store.currentStreak,
+        longestStreak: store.longestStreak,
+        lastStudyDate: getTodayString(),
+      });
+      void logStudySession({
+        activity_date: getTodayString(),
+        mode: "reading",
+        words_reviewed: article.questions.length,
+        correct_count: correctCount,
+        coins_earned: earned,
+        metadata: { articleId: article.id, articleCode: article.code },
+      });
+    }
+
     showToast(bi("Reading comprehension quiz submitted (+15 Coins)!", "Đã nộp bài kiểm tra đọc hiểu (+15 Xu)!"));
     const box = document.getElementById("explanation-box");
     if (box) {

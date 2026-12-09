@@ -173,8 +173,9 @@ function GamesHubContent() {
     loseLife,
   } = useGameStore();
 
-  const { syncGamificationDelta } = useAuth();
+  const { syncGamificationDelta, logStudySession } = useAuth();
   const syncedSessionIdRef = React.useRef<string | null>(null);
+  const sessionStartTimeRef = React.useRef<number>(Date.now());
 
   const { decks } = useSrsSaver();
 
@@ -396,25 +397,59 @@ function GamesHubContent() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isSelectingMode, handleLaunchGame, selectedDeckId]);
 
-  // Sync earned coins & streak to AuthProvider (Header + Supabase profiles) once per completed session
+  // Track session start timestamp for real average reflex speed calculation
+  React.useEffect(() => {
+    if (session?.sessionId && !session.isFinished) {
+      sessionStartTimeRef.current = Date.now();
+    }
+  }, [session?.sessionId, session?.isFinished]);
+
+  // Sync earned coins, streak & real study_logs to AuthProvider + Supabase once per completed session
   React.useEffect(() => {
     if (!session || !session.isFinished || !session.rewardClaimed) return;
     if (syncedSessionIdRef.current === session.sessionId) return;
 
     syncedSessionIdRef.current = session.sessionId;
-    syncGamificationDelta({
+    const totalReviewed = session.correctCount + session.wrongCount;
+    const elapsedSec = Math.max(1, (Date.now() - sessionStartTimeRef.current) / 1000);
+    const avgResponseSec =
+      totalReviewed > 0 ? Math.round((elapsedSec / totalReviewed) * 10) / 10 : undefined;
+
+    void syncGamificationDelta({
       coinsDelta: session.sessionCoins,
       streakCount: currentStreak,
       longestStreak,
+      lastStudyDate: getTodayString(),
     });
+
+    if (totalReviewed > 0) {
+      void logStudySession({
+        activity_date: getTodayString(),
+        mode: session.mode,
+        words_reviewed: totalReviewed,
+        correct_count: session.correctCount,
+        coins_earned: session.sessionCoins,
+        metadata: {
+          deckId: selectedDeckId,
+          maxCombo: session.maxCombo,
+          avgResponseSec,
+        },
+      });
+    }
   }, [
     session?.isFinished,
     session?.rewardClaimed,
     session?.sessionId,
     session?.sessionCoins,
+    session?.correctCount,
+    session?.wrongCount,
+    session?.mode,
+    session?.maxCombo,
+    selectedDeckId,
     currentStreak,
     longestStreak,
     syncGamificationDelta,
+    logStudySession,
   ]);
 
   // Timer: 30s countdown for timed modes

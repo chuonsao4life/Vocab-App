@@ -6,119 +6,24 @@ import { useGameStore } from "@/lib/store/use-game-store";
 import { soundFX } from "@/lib/audio";
 import { useSrsSaver } from "@/lib/store/use-srs-saver";
 import { useI18n } from "@/lib/i18n";
+import { useAuth } from "@/components/auth/auth-provider";
+import { createClient } from "@/utils/supabase/client";
 
 interface LeaderboardLearner {
+  id: string;
   rank: number;
   name: string;
   badge: string;
   badgeEn?: string;
   badgeType?: "gold" | "silver" | "bronze" | "standard";
+  coins: number;
   exp: string;
   subText: string;
   subTextEn: string;
   streakDays: number;
   promotion?: boolean;
+  isCurrentUser?: boolean;
 }
-
-const LEADERBOARD_NATIONAL: LeaderboardLearner[] = [
-  {
-    rank: 1,
-    name: "Minh Anh",
-    badge: "IELTS 8.5",
-    badgeType: "gold",
-    exp: "12,450 EXP",
-    subText: "45 bài ôn/ngày",
-    subTextEn: "45 reviews/day",
-    streakDays: 45,
-    promotion: true,
-  },
-  {
-    rank: 2,
-    name: "Hoàng Long",
-    badge: "B2 Upper",
-    badgeType: "silver",
-    exp: "9,820 EXP",
-    subText: "38 ngày liên tục",
-    subTextEn: "38-day streak",
-    streakDays: 38,
-  },
-  {
-    rank: 3,
-    name: "Thảo Vy",
-    badge: "C1 Advanced",
-    badgeType: "bronze",
-    exp: "8,640 EXP",
-    subText: "31 ngày liên tục",
-    subTextEn: "31-day streak",
-    streakDays: 31,
-  },
-  {
-    rank: 4,
-    name: "Đức Trí",
-    badge: "IELTS 7.0",
-    badgeType: "standard",
-    exp: "7,510 EXP",
-    subText: "28 ngày streak",
-    subTextEn: "28-day streak",
-    streakDays: 28,
-  },
-  {
-    rank: 5,
-    name: "Phương Linh",
-    badge: "TOEIC 850",
-    badgeType: "standard",
-    exp: "6,200 EXP",
-    subText: "21 ngày streak",
-    subTextEn: "21-day streak",
-    streakDays: 21,
-  },
-  {
-    rank: 6,
-    name: "Tuấn Kiệt",
-    badge: "Giao tiếp phản xạ",
-    badgeEn: "Speaking Reflex",
-    badgeType: "standard",
-    exp: "5,400 EXP",
-    subText: "17 ngày streak",
-    subTextEn: "17-day streak",
-    streakDays: 17,
-  },
-];
-
-const LEADERBOARD_FRIENDS: LeaderboardLearner[] = [
-  {
-    rank: 1,
-    name: "Minh Anh",
-    badge: "IELTS 8.5",
-    badgeType: "gold",
-    exp: "12,450 EXP",
-    subText: "45 bài ôn/ngày",
-    subTextEn: "45 reviews/day",
-    streakDays: 45,
-    promotion: true,
-  },
-  {
-    rank: 2,
-    name: "Đức Trí",
-    badge: "IELTS 7.0",
-    badgeType: "silver",
-    exp: "7,510 EXP",
-    subText: "28 ngày streak",
-    subTextEn: "28-day streak",
-    streakDays: 28,
-  },
-  {
-    rank: 3,
-    name: "Tuấn Kiệt",
-    badge: "Giao tiếp phản xạ",
-    badgeEn: "Speaking Reflex",
-    badgeType: "bronze",
-    exp: "5,400 EXP",
-    subText: "17 ngày streak",
-    subTextEn: "17-day streak",
-    streakDays: 17,
-  },
-];
 
 interface ChatItem {
   id: string;
@@ -198,8 +103,72 @@ const INITIAL_MESSAGES: ChatItem[] = [
 
 export default function LeaderboardPage() {
   const { bi } = useI18n();
+  const { user, profile } = useAuth();
   const { currentStreak, coins } = useGameStore();
   const { saveWordToSrs } = useSrsSaver();
+
+  // Real Leaderboard data from Supabase public.profiles
+  const [realLearners, setRealLearners] = React.useState<LeaderboardLearner[]>([]);
+  const [isLoadingBoard, setIsLoadingBoard] = React.useState<boolean>(true);
+
+  React.useEffect(() => {
+    let isMounted = true;
+    async function loadLeaderboard() {
+      setIsLoadingBoard(true);
+      try {
+        const supabase = createClient();
+        const { data, error } = await supabase
+          .from("profiles")
+          .select("id, display_name, coins, streak_count, longest_streak")
+          .order("coins", { ascending: false })
+          .order("streak_count", { ascending: false })
+          .limit(50);
+
+        if (isMounted && !error && data) {
+          const mapped: LeaderboardLearner[] = data.map((row, idx) => {
+            const rank = idx + 1;
+            const userCoins = row.coins ?? 0;
+            const streakDays = row.streak_count ?? 0;
+            const longest = row.longest_streak ?? streakDays;
+            const tierBadge =
+              userCoins >= 5000
+                ? { vi: "Hạng Cao Thủ", en: "Master Tier" }
+                : userCoins >= 1000
+                ? { vi: "Hạng Kim Cương", en: "Diamond Tier" }
+                : userCoins >= 300
+                ? { vi: "Hạng Vàng", en: "Gold Tier" }
+                : { vi: "Học viên tích cực", en: "Active Learner" };
+
+            return {
+              id: row.id,
+              rank,
+              name: row.display_name || `Learner #${rank}`,
+              badge: tierBadge.vi,
+              badgeEn: tierBadge.en,
+              badgeType:
+                rank === 1 ? "gold" : rank === 2 ? "silver" : rank === 3 ? "bronze" : "standard",
+              coins: userCoins,
+              exp: `${userCoins.toLocaleString()} Coins`,
+              subText: `Kỷ lục ${longest} ngày`,
+              subTextEn: `Best: ${longest}-day streak`,
+              streakDays,
+              promotion: rank <= 3,
+              isCurrentUser: user?.id === row.id,
+            };
+          });
+          setRealLearners(mapped);
+        }
+      } catch (err) {
+        console.warn("Could not load leaderboard profiles:", err);
+      } finally {
+        if (isMounted) setIsLoadingBoard(false);
+      }
+    }
+    loadLeaderboard();
+    return () => {
+      isMounted = false;
+    };
+  }, [user?.id, profile?.coins, profile?.streak_count]);
 
   // Filters
   const [scope, setScope] = React.useState<"national" | "friends">("national");
@@ -219,7 +188,21 @@ export default function LeaderboardPage() {
     setTimeout(() => setToastMessage(null), 2500);
   };
 
-  const learnersList = scope === "national" ? LEADERBOARD_NATIONAL : LEADERBOARD_FRIENDS;
+  const learnersList = React.useMemo(() => {
+    if (scope === "friends") {
+      return realLearners.slice(0, 10);
+    }
+    return realLearners;
+  }, [scope, realLearners]);
+
+  const myDisplayName =
+    profile?.display_name || user?.email?.split("@")[0] || bi("You", "Bạn");
+  const myCoins = profile?.coins ?? coins;
+  const myStreak = profile?.streak_count ?? currentStreak;
+  const myEntry = realLearners.find((l) => l.id === user?.id);
+  const myRank = myEntry?.rank ?? (realLearners.length > 0 ? realLearners.length + 1 : 1);
+  const top3ThresholdCoins = realLearners[2]?.coins ?? 0;
+  const coinsToTop3 = Math.max(0, top3ThresholdCoins - myCoins);
 
   // Auto scroll chat to bottom on new message
   React.useEffect(() => {
@@ -236,8 +219,8 @@ export default function LeaderboardPage() {
     soundFX.playClick();
     const newMsg: ChatItem = {
       id: `msg-${Date.now()}`,
-      rank: 7,
-      sender: bi("You (Nguyen Lam)", "Bạn (Nguyễn Lâm)"),
+      rank: myRank,
+      sender: myDisplayName,
       senderBadge: bi("Just now", "Vừa xong"),
       time: bi("Now", "Bây giờ"),
       content: inputText.trim(),
@@ -470,7 +453,9 @@ export default function LeaderboardPage() {
                   </div>
                 </div>
                 <span className="font-label-sm text-label-sm text-text-muted uppercase tracking-wider font-semibold hidden sm:inline-block">
-                  {bi("25,842 competitors", "25,842 người thi đấu")}
+                  {isLoadingBoard
+                    ? bi("Loading...", "Đang tải...")
+                    : bi(`${realLearners.length} learners`, `${realLearners.length} học viên`)}
                 </span>
               </div>
 
@@ -655,30 +640,39 @@ export default function LeaderboardPage() {
                   •••
                 </div>
 
-                {/* PINNED USER CARD (Rank #7: Bạn - Nguyễn Lâm) */}
+                {/* PINNED USER CARD (Real Current User Rank & Stats) */}
                 <div className="p-space-md rounded-2xl bg-surface-card shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm relative overflow-hidden bg-gradient-to-r from-surface-card via-surface-container-low/40 to-surface-card border border-hairline-border">
                   <div className="absolute left-0 top-0 bottom-0 w-2 bg-primary"></div>
                   <div className="flex items-center gap-3 sm:gap-4 min-w-0 pl-1">
                     <div className="w-10 h-10 rounded-xl bg-accent-forest text-primary-container font-headline-sm text-headline-sm font-extrabold flex items-center justify-center shrink-0 shadow-sm">
-                      #7
+                      #{myRank}
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="font-headline-sm text-headline-sm font-extrabold text-accent-forest truncate">
-                          {bi("You (Nguyen Lam)", "Bạn (Nguyễn Lâm)")}
+                          {myDisplayName}
                         </span>
                         <span className="px-2 py-0.5 rounded-full bg-primary-container text-accent-forest font-label-sm text-label-sm font-bold uppercase">
                           {bi("You are here", "Bạn đang ở đây")}
                         </span>
                       </div>
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-body-sm text-body-sm text-text-muted">
-                        <span className="font-bold text-primary">2,450 EXP</span>
+                        <span className="font-bold text-primary">
+                          {myCoins.toLocaleString()} {bi("Coins", "Xu")}
+                        </span>
                         <span>•</span>
                         <span>{bi("Active learning streak", "Chuỗi ngày học liên tục")}</span>
-                        <span>•</span>
-                        <span className="text-error font-medium">
-                          {bi("To Top 3: 6,190 EXP", "Cách Top 3: 6,190 EXP")}
-                        </span>
+                        {myRank > 3 && coinsToTop3 > 0 && (
+                          <>
+                            <span>•</span>
+                            <span className="text-error font-medium">
+                              {bi(
+                                `To Top 3: ${coinsToTop3.toLocaleString()} Coins`,
+                                `Cách Top 3: ${coinsToTop3.toLocaleString()} Xu`
+                              )}
+                            </span>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -693,7 +687,7 @@ export default function LeaderboardPage() {
                         local_fire_department
                       </span>
                       <span>
-                        {currentStreak || 5} {bi("days", "ngày")}
+                        {myStreak} {bi("days", "ngày")}
                       </span>
                     </div>
                     <Link

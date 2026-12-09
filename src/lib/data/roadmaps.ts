@@ -30,9 +30,8 @@ export const INITIAL_DECKS: DeckItem[] = [
         meaning: "kiên cường, có khả năng phục hồi nhanh",
         exampleEn: "Babies are generally far more resilient than new parents imagine.",
         exampleVi: "Trẻ sơ sinh thường kiên cường hơn nhiều so với cha mẹ tưởng tượng.",
-        srsLevel: 2,
-        lastReviewedAt: "2026-10-28",
-        nextReviewDate: "2026-10-31", // Đến hạn hôm nay
+        srsLevel: 0,
+        nextReviewDate: "",
       },
       {
         id: "c2",
@@ -43,9 +42,8 @@ export const INITIAL_DECKS: DeckItem[] = [
         meaning: "chưa từng có tiền lệ, chưa từng xảy ra",
         exampleEn: "The government took unprecedented measures to stimulate the economy.",
         exampleVi: "Chính phủ đã áp dụng những biện pháp chưa từng có tiền lệ để kích thích nền kinh tế.",
-        srsLevel: 1,
-        lastReviewedAt: "2026-10-27",
-        nextReviewDate: "2026-10-28", // Quá hạn 3 ngày
+        srsLevel: 0,
+        nextReviewDate: "",
       },
       {
         id: "c3",
@@ -57,7 +55,7 @@ export const INITIAL_DECKS: DeckItem[] = [
         exampleEn: "Smoking is well known to have detrimental effects on health.",
         exampleVi: "Hút thuốc lá được biết là có những ảnh hưởng rất có hại cho sức khỏe.",
         srsLevel: 0,
-        nextReviewDate: "2026-10-31", // Từ mới
+        nextReviewDate: "",
       },
       {
         id: "c4",
@@ -68,9 +66,8 @@ export const INITIAL_DECKS: DeckItem[] = [
         meaning: "giảm nhẹ, làm dịu bớt hậu quả tiêu cực",
         exampleEn: "Urgent actions are required to mitigate the effects of global warming.",
         exampleVi: "Cần có những hành động khẩn cấp để giảm thiểu tác động của sự nóng lên toàn cầu.",
-        srsLevel: 3,
-        lastReviewedAt: "2026-10-29",
-        nextReviewDate: "2026-11-05", // Sau 5 ngày
+        srsLevel: 0,
+        nextReviewDate: "",
       },
       {
         id: "c5",
@@ -82,7 +79,7 @@ export const INITIAL_DECKS: DeckItem[] = [
         exampleEn: "Smartphones have become ubiquitous across all modern societies.",
         exampleVi: "Điện thoại thông minh đã trở nên phổ biến ở khắp mọi xã hội hiện đại.",
         srsLevel: 0,
-        nextReviewDate: "2026-10-31", // Từ mới
+        nextReviewDate: "",
       },
       {
         id: "c6",
@@ -93,9 +90,8 @@ export const INITIAL_DECKS: DeckItem[] = [
         meaning: "mơ hồ, nước đôi, đa nghĩa",
         exampleEn: "His reply to my question was somewhat ambiguous.",
         exampleVi: "Câu trả lời của anh ấy cho câu hỏi của tôi có phần mơ hồ.",
-        srsLevel: 4,
-        lastReviewedAt: "2026-10-25",
-        nextReviewDate: "2026-11-08", // Sau 8 ngày
+        srsLevel: 0,
+        nextReviewDate: "",
       },
       {
         id: "c7",
@@ -106,9 +102,8 @@ export const INITIAL_DECKS: DeckItem[] = [
         meaning: "soi xét kỹ lưỡng, kiểm tra tỉ mỉ",
         exampleEn: "The auditor scrutinized every invoice for possible irregularities.",
         exampleVi: "Kiểm toán viên đã soi xét kỹ lưỡng từng hóa đơn để tìm các điểm bất thường.",
-        srsLevel: 1,
-        lastReviewedAt: "2026-10-30",
-        nextReviewDate: "2026-10-31", // Đến hạn hôm nay
+        srsLevel: 0,
+        nextReviewDate: "",
       },
       {
         id: "c8",
@@ -119,9 +114,8 @@ export const INITIAL_DECKS: DeckItem[] = [
         meaning: "thực dụng, thực tế, dựa trên giải pháp khả thi",
         exampleEn: "We need a pragmatic approach to solve this urgent housing crisis.",
         exampleVi: "Chúng ta cần một cách tiếp cận thực tế để giải quyết cuộc khủng hoảng nhà ở khẩn cấp này.",
-        srsLevel: 5,
-        lastReviewedAt: "2026-10-20",
-        nextReviewDate: "2026-11-19", // Đã thuộc
+        srsLevel: 0,
+        nextReviewDate: "",
       },
     ],
   },
@@ -143,9 +137,8 @@ export const INITIAL_DECKS: DeckItem[] = [
         meaning: "đa dạng sinh học",
         exampleEn: "Pollution threatens the biodiversity of tropical rain forests.",
         exampleVi: "Ô nhiễm đe dọa sự đa dạng sinh học của các khu rừng mưa nhiệt đới.",
-        srsLevel: 1,
-        lastReviewedAt: "2026-10-28",
-        nextReviewDate: "2026-10-29", // Quá hạn 2 ngày
+        srsLevel: 0,
+        nextReviewDate: "",
       },
       {
         id: "thpt_2",
@@ -157,7 +150,7 @@ export const INITIAL_DECKS: DeckItem[] = [
         exampleEn: "Traffic congestion is a major problem in modern cities.",
         exampleVi: "Ùn tắc giao thông là một vấn đề lớn ở các thành phố hiện đại.",
         srsLevel: 0,
-        nextReviewDate: "2026-10-31", // Từ mới
+        nextReviewDate: "",
       },
       {
         id: "thpt_3",
@@ -168,9 +161,8 @@ export const INITIAL_DECKS: DeckItem[] = [
         meaning: "có nguy cơ tuyệt chủng",
         exampleEn: "The giant panda is an endangered species.",
         exampleVi: "Gấu trúc khổng lồ là một loài có nguy cơ tuyệt chủng.",
-        srsLevel: 2,
-        lastReviewedAt: "2026-10-30",
-        nextReviewDate: "2026-11-02", // Sau 2 ngày
+        srsLevel: 0,
+        nextReviewDate: "",
       },
     ],
   },
@@ -192,9 +184,8 @@ export const INITIAL_DECKS: DeckItem[] = [
         meaning: "hoàn tiền, bồi hoàn chi phí công tác",
         exampleEn: "The company will reimburse you for travel expenses.",
         exampleVi: "Công ty sẽ hoàn trả lại chi phí đi lại cho bạn.",
-        srsLevel: 3,
-        lastReviewedAt: "2026-10-24",
-        nextReviewDate: "2026-10-31", // Đến hạn hôm nay
+        srsLevel: 0,
+        nextReviewDate: "",
       },
       {
         id: "toeic_2",
@@ -205,9 +196,8 @@ export const INITIAL_DECKS: DeckItem[] = [
         meaning: "nhà cung cấp, người bán hàng",
         exampleEn: "We are currently reviewing proposals from several local vendors.",
         exampleVi: "Chúng tôi hiện đang xem xét đề xuất từ một số nhà cung cấp địa phương.",
-        srsLevel: 1,
-        lastReviewedAt: "2026-10-30",
-        nextReviewDate: "2026-11-02", // Sau 2 ngày
+        srsLevel: 0,
+        nextReviewDate: "",
       },
     ],
   },
@@ -230,7 +220,7 @@ export const INITIAL_DECKS: DeckItem[] = [
         exampleEn: "Finding this rare book was pure serendipity.",
         exampleVi: "Việc tìm thấy cuốn sách hiếm này hoàn toàn là sự may mắn tình cờ.",
         srsLevel: 0,
-        nextReviewDate: "2026-10-31", // Từ mới
+        nextReviewDate: "",
       },
     ],
   },
