@@ -4,11 +4,26 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import confetti from "canvas-confetti";
-import { CardItem, GameMode, useGameStore } from "@/lib/store/use-game-store";
+import { CardItem, GameMode, SessionWordCount, useGameStore } from "@/lib/store/use-game-store";
 import { useSrsSaver } from "@/lib/store/use-srs-saver";
 import { soundFX } from "@/lib/audio";
 import { isAnswerCorrect, normalizeAnswer } from "@/lib/grammar-utils";
+import { getTodayString, isCardDue } from "@/lib/srs-engine";
 import { useI18n } from "@/lib/i18n";
+import { useAuth } from "@/components/auth/auth-provider";
+import { SessionReviewTable } from "@/components/study/session-review-table";
+
+const SESSION_SIZE_PRESETS: SessionWordCount[] = [5, 10, 15, 20, "all"];
+
+function parseCountParam(raw: string | null): SessionWordCount | null {
+  if (!raw) return null;
+  if (raw === "all") return "all";
+  const parsed = Number.parseInt(raw, 10);
+  if (Number.isFinite(parsed) && parsed > 0) {
+    return Math.min(200, parsed);
+  }
+  return null;
+}
 
 interface CoreGameModeMeta {
   id: GameMode;
@@ -147,15 +162,47 @@ function GamesHubContent() {
 
   const {
     session,
+    currentStreak,
+    longestStreak,
+    preferredSessionSize,
+    setPreferredSessionSize,
     startSession,
     answerQuestion,
     useHint,
     tickTimer,
     loseLife,
-    finishSession,
   } = useGameStore();
 
+  const { syncGamificationDelta } = useAuth();
+  const syncedSessionIdRef = React.useRef<string | null>(null);
+
   const { decks } = useSrsSaver();
+
+  const initialCountFromUrl = parseCountParam(searchParams.get("count"));
+  const [sessionWordCount, setSessionWordCount] = React.useState<SessionWordCount>(
+    initialCountFromUrl ?? preferredSessionSize ?? 10
+  );
+  const [customCountInput, setCustomCountInput] = React.useState<string>("");
+
+  const handleSelectSessionWordCount = React.useCallback(
+    (nextSize: SessionWordCount) => {
+      soundFX.playClick();
+      setSessionWordCount(nextSize);
+      setPreferredSessionSize(nextSize);
+      setCustomCountInput("");
+    },
+    [setPreferredSessionSize]
+  );
+
+  const handleApplyCustomCount = (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = Number.parseInt(customCountInput.trim(), 10);
+    if (!Number.isFinite(parsed) || parsed <= 0) return;
+    const clamped = Math.max(1, Math.min(200, parsed));
+    soundFX.playClick();
+    setSessionWordCount(clamped);
+    setPreferredSessionSize(clamped);
+  };
 
   const [activeMode, setActiveMode] = React.useState<GameMode>(
     CORE_GAME_MODES.some((m) => m.id === initialMode) ? initialMode : "quiz"
@@ -201,15 +248,26 @@ function GamesHubContent() {
   }, [decks, selectedDeckId, allGlobalCards]);
 
   const selectedDeckName = React.useMemo(() => {
-    if (selectedDeckId === "all") return `Tất cả bộ từ (${allGlobalCards.length} từ)`;
+    if (selectedDeckId === "all") {
+      return bi(`All Decks (${allGlobalCards.length} words)`, `Tất cả bộ từ (${allGlobalCards.length} từ)`);
+    }
     const target = decks.find((d) => d.id === selectedDeckId);
-    return target ? `${target.name} (${target.cards.length} từ)` : `Tất cả bộ từ`;
-  }, [selectedDeckId, decks, allGlobalCards]);
+    return target
+      ? `${target.name} (${target.cards.length} ${bi("words", "từ")})`
+      : bi("All Decks", "Tất cả bộ từ");
+  }, [selectedDeckId, decks, allGlobalCards, bi]);
+
+  const effectiveSessionWordCount = React.useMemo(() => {
+    if (currentDeckCards.length === 0) return 0;
+    if (sessionWordCount === "all") return currentDeckCards.length;
+    return Math.max(1, Math.min(currentDeckCards.length, sessionWordCount));
+  }, [currentDeckCards.length, sessionWordCount]);
 
   // Sync state if URL query params change
   React.useEffect(() => {
     const paramMode = searchParams.get("mode") as GameMode;
     const paramDeck = searchParams.get("deckId");
+    const paramCount = parseCountParam(searchParams.get("count"));
     if (paramMode && CORE_GAME_MODES.some((m) => m.id === paramMode)) {
       setActiveMode(paramMode);
       setIsSelectingMode(false);
@@ -217,15 +275,21 @@ function GamesHubContent() {
     if (paramDeck) {
       setSelectedDeckId(paramDeck);
     }
-  }, [searchParams]);
+    if (paramCount !== null) {
+      setSessionWordCount(paramCount);
+      setPreferredSessionSize(paramCount);
+    }
+  }, [searchParams, setPreferredSessionSize]);
 
-  // Launch a new game session with chosen mode and deck
+  // Launch a new game session with chosen mode, deck, and word count
   const handleLaunchGame = React.useCallback(
     (
       modeToLaunch: GameMode,
       deckIdToUse: string = selectedDeckId,
-      customCards?: CardItem[]
+      customCards?: CardItem[],
+      countOverride?: SessionWordCount
     ) => {
+      const countToUse = countOverride ?? sessionWordCount;
       setActiveMode(modeToLaunch);
       setSelectedDeckId(deckIdToUse);
       setIsSelectingMode(false);
@@ -243,27 +307,48 @@ function GamesHubContent() {
 
       if (pool.length === 0) return;
 
-      const shuffled = [...pool].sort(() => 0.5 - Math.random());
       let selectedQuestions: CardItem[] = [];
 
-      if (modeToLaunch === "matching") {
-        if (shuffled.length >= 8) {
-          selectedQuestions = shuffled.slice(0, 8);
-        } else if (shuffled.length >= 4) {
-          selectedQuestions = shuffled.slice(0, shuffled.length);
-        } else {
-          const seen = new Set(shuffled.map((c) => c.id));
-          const padding = allGlobalCards.filter((c) => !seen.has(c.id)).slice(0, 4 - shuffled.length);
-          selectedQuestions = [...shuffled, ...padding];
-        }
+      if (customCards) {
+        selectedQuestions = [...customCards].sort(() => 0.5 - Math.random());
       } else {
-        selectedQuestions = shuffled.slice(0, Math.min(shuffled.length, 8));
+        // Ưu tiên thẻ đến hạn / quá hạn / mới (Level 0) trước, rồi mới lấy ngẫu nhiên các thẻ còn lại
+        const todayStr = getTodayString();
+        const dueCards = pool.filter((c) => isCardDue(c, todayStr)).sort(() => 0.5 - Math.random());
+        const otherCards = pool.filter((c) => !isCardDue(c, todayStr)).sort(() => 0.5 - Math.random());
+        const prioritized = [...dueCards, ...otherCards];
+
+        const desiredCount =
+          countToUse === "all"
+            ? prioritized.length
+            : Math.max(1, Math.min(prioritized.length, countToUse));
+
+        if (modeToLaunch === "matching") {
+          // Matching hiển thị lưới ghép cặp: giữ tối đa 12 cặp mỗi màn để gọn gàng, tối thiểu 4 nếu có thể
+          const matchingTarget = Math.min(desiredCount, 12);
+          if (prioritized.length >= matchingTarget && matchingTarget >= 4) {
+            selectedQuestions = prioritized.slice(0, matchingTarget);
+          } else if (prioritized.length < 4) {
+            const seen = new Set(prioritized.map((c) => c.id));
+            const padding = allGlobalCards
+              .filter((c) => !seen.has(c.id))
+              .slice(0, 4 - prioritized.length);
+            selectedQuestions = [...prioritized, ...padding];
+          } else {
+            selectedQuestions = prioritized.slice(0, matchingTarget);
+          }
+        } else {
+          selectedQuestions = prioritized.slice(0, desiredCount);
+        }
       }
 
       startSession(modeToLaunch, selectedQuestions);
-      router.replace(`/study/games?mode=${modeToLaunch}&deckId=${deckIdToUse}`, { scroll: false });
+      router.replace(
+        `/study/games?mode=${modeToLaunch}&deckId=${deckIdToUse}&count=${countToUse}`,
+        { scroll: false }
+      );
     },
-    [allGlobalCards, decks, selectedDeckId, startSession, router]
+    [allGlobalCards, decks, selectedDeckId, sessionWordCount, startSession, router]
   );
 
   // Mount effect
@@ -310,6 +395,27 @@ function GamesHubContent() {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isSelectingMode, handleLaunchGame, selectedDeckId]);
+
+  // Sync earned coins & streak to AuthProvider (Header + Supabase profiles) once per completed session
+  React.useEffect(() => {
+    if (!session || !session.isFinished || !session.rewardClaimed) return;
+    if (syncedSessionIdRef.current === session.sessionId) return;
+
+    syncedSessionIdRef.current = session.sessionId;
+    syncGamificationDelta({
+      coinsDelta: session.sessionCoins,
+      streakCount: currentStreak,
+      longestStreak,
+    });
+  }, [
+    session?.isFinished,
+    session?.rewardClaimed,
+    session?.sessionId,
+    session?.sessionCoins,
+    currentStreak,
+    longestStreak,
+    syncGamificationDelta,
+  ]);
 
   // Timer: 30s countdown for timed modes
   React.useEffect(() => {
@@ -391,7 +497,7 @@ function GamesHubContent() {
       if (keyMap[e.key] !== undefined && quizOptions[keyMap[e.key]]) {
         e.preventDefault();
         const selected = quizOptions[keyMap[e.key]];
-        answerQuestion(selected.id === currentCard?.id);
+        answerQuestion(selected.id === currentCard?.id, { userAnswer: selected.meaning });
       }
     };
 
@@ -427,12 +533,13 @@ function GamesHubContent() {
       setMatchedIds(nextMatched);
       setSelectedEnglishId(null);
       setSelectedMeaningId(null);
-      answerQuestion(true);
 
       if (nextMatched.length >= totalPairs) {
         confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 } });
-        finishSession();
       }
+      // Truyền đúng cardId để cập nhật SRS level chính xác cho cặp vừa ghép
+      // answerQuestion sẽ tự động gọi finishSession() khi đủ số cặp
+      answerQuestion(true, { cardId: enId });
     } else {
       soundFX.playWrong();
       loseLife();
@@ -461,8 +568,9 @@ function GamesHubContent() {
     e.preventDefault();
     if (!currentCard || !typedInput.trim()) return;
 
-    const isMatch = isAnswerCorrect(typedInput, currentCard.word);
-    answerQuestion(isMatch);
+    const trimmed = typedInput.trim();
+    const isMatch = isAnswerCorrect(trimmed, currentCard.word);
+    answerQuestion(isMatch, { userAnswer: trimmed });
     setTypedInput("");
   };
 
@@ -593,13 +701,60 @@ function GamesHubContent() {
             </div>
           </div>
 
+          {/* Words per Session Selector */}
+          <div className="w-full sm:w-auto flex flex-col items-start lg:items-end gap-1.5">
+            <span className="font-label-sm text-label-sm text-text-muted font-bold uppercase tracking-wider">
+              {bi("Words per Session", "Số từ mỗi lượt ôn")}
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-2xl bg-surface-card border border-hairline-border shadow-xs">
+              {SESSION_SIZE_PRESETS.map((preset) => {
+                const isActive = sessionWordCount === preset;
+                const label = preset === "all" ? bi("All", "Tất cả") : String(preset);
+                return (
+                  <button
+                    key={String(preset)}
+                    type="button"
+                    onClick={() => handleSelectSessionWordCount(preset)}
+                    className={`px-3 py-1 rounded-xl font-label-sm text-label-sm font-bold transition-all cursor-pointer ${
+                      isActive
+                        ? "bg-accent-forest text-primary-container shadow-2xs"
+                        : "text-text-muted hover:text-accent-forest hover:bg-surface-subtle"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+              <form onSubmit={handleApplyCustomCount} className="inline-flex items-center gap-1 pl-1">
+                <input
+                  type="number"
+                  min={1}
+                  max={200}
+                  value={customCountInput}
+                  onChange={(e) => setCustomCountInput(e.target.value)}
+                  onBlur={() => {
+                    const parsed = Number.parseInt(customCountInput.trim(), 10);
+                    if (Number.isFinite(parsed) && parsed > 0) {
+                      const clamped = Math.max(1, Math.min(200, parsed));
+                      setSessionWordCount(clamped);
+                      setPreferredSessionSize(clamped);
+                    }
+                  }}
+                  placeholder={bi("Custom", "Khác")}
+                  aria-label={bi("Custom word count", "Số từ tùy chỉnh")}
+                  className="w-16 h-7 px-2 rounded-lg bg-surface-canvas border border-hairline-border text-center font-mono text-xs font-bold text-accent-forest focus:outline-none focus:border-primary"
+                />
+              </form>
+            </div>
+          </div>
+
           {/* Status Indicator Pill */}
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-card shadow-xs text-accent-forest font-label-sm text-label-sm border border-hairline-border">
             <span className="w-2 h-2 rounded-full bg-accent-electric animate-ping" />
             <span className="font-bold">
-              {currentDeckCards.length}/{allGlobalCards.length} {bi("words", "từ")}
+              {effectiveSessionWordCount}/{currentDeckCards.length} {bi("words", "từ")}
             </span>
-            <span className="text-text-muted">{bi("ready for review", "sẵn sàng lặp lại ngay")}</span>
+            <span className="text-text-muted">{bi("per round (due first)", "mỗi lượt (ưu tiên đến hạn)")}</span>
           </div>
         </div>
       </section>
@@ -683,9 +838,9 @@ function GamesHubContent() {
                 <span className="font-label-sm text-label-sm text-text-muted">
                   {bi("Selected: ", "Đang chọn: ")}
                   <strong className="text-accent-forest">
-                    {currentDeckCards.length} {bi("words", "từ")}
+                    {effectiveSessionWordCount} / {currentDeckCards.length} {bi("words", "từ")}
                   </strong>{" "}
-                  {bi("(Full cycle)", "(Toàn bộ chu kỳ)")}
+                  {bi("(Due & new prioritized)", "(Ưu tiên từ đến hạn & mới)")}
                 </span>
               </div>
               <h2 className="font-headline-lg text-headline-lg text-accent-forest font-bold tracking-tight">
@@ -757,7 +912,7 @@ function GamesHubContent() {
 
               <div className="pt-6 mt-4 flex items-center justify-between border-t border-hairline-border/60">
                 <span className="font-label-md text-label-md text-text-muted">
-                  {bi(`${currentDeckCards.length} review cards`, `${currentDeckCards.length} thẻ lặp lại`)}
+                  {bi(`${effectiveSessionWordCount} review cards`, `${effectiveSessionWordCount} thẻ mỗi lượt`)}
                 </span>
                 <button
                   type="button"
@@ -879,7 +1034,10 @@ function GamesHubContent() {
 
               <div className="pt-6 mt-4 flex items-center justify-between border-t border-hairline-border/60">
                 <span className="font-label-md text-label-md text-text-muted">
-                  {bi("Match 7 pairs", "Ghép 7 cặp")}
+                  {bi(
+                    `Match ${Math.min(effectiveSessionWordCount || 4, 12)} pairs`,
+                    `Ghép ${Math.min(effectiveSessionWordCount || 4, 12)} cặp`
+                  )}
                 </span>
                 <button
                   type="button"
@@ -1335,7 +1493,7 @@ function GamesHubContent() {
                 {quizOptions.map((opt, idx) => (
                   <button
                     key={`${opt.id}_${idx}`}
-                    onClick={() => answerQuestion(opt.id === currentCard.id)}
+                    onClick={() => answerQuestion(opt.id === currentCard.id, { userAnswer: opt.meaning })}
                     className="p-4 rounded-2xl border-2 border-hairline-border bg-surface-card hover:border-primary-container hover:bg-surface-container-low transition-all text-left flex items-center justify-between group active:scale-[0.99] shadow-xs cursor-pointer"
                   >
                     <span className="font-body-md text-body-md font-semibold text-accent-forest group-hover:text-primary">
@@ -1528,7 +1686,7 @@ function GamesHubContent() {
                     {quizOptions.map((opt, idx) => (
                       <button
                         key={`${opt.id}_${idx}`}
-                        onClick={() => answerQuestion(opt.id === currentCard.id)}
+                        onClick={() => answerQuestion(opt.id === currentCard.id, { userAnswer: opt.meaning })}
                         className="p-4 rounded-2xl border-2 border-hairline-border bg-surface-card hover:border-primary-container hover:bg-surface-container-low transition-all text-left flex items-center justify-between"
                       >
                         <span className="font-body-md text-body-md font-semibold text-accent-forest">
@@ -1627,7 +1785,7 @@ function GamesHubContent() {
       {/* 6. FINISHED SESSION RESULT SCREEN */}
       {/* ========================================================================= */}
       {session && session.isFinished && (
-        <div className="bg-surface-card rounded-[28px] p-6 sm:p-10 border border-hairline-border shadow-xl space-y-6 text-center max-w-xl mx-auto animate-in fade-in">
+        <div className="bg-surface-card rounded-[28px] p-6 sm:p-10 border border-hairline-border shadow-xl space-y-6 text-center max-w-4xl mx-auto animate-in fade-in">
           <div className="w-20 h-20 rounded-full bg-primary-container text-accent-forest flex items-center justify-center mx-auto shadow-md">
             <span className="material-symbols-outlined text-[40px]">trophy</span>
           </div>
@@ -1686,50 +1844,12 @@ function GamesHubContent() {
             </div>
           </div>
 
-          {/* Wrong Cards Retry Container */}
-          {session.wrongCards && session.wrongCards.length > 0 && (
-            <div className="p-4 rounded-2xl bg-error-container/60 border border-error/20 text-left space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="font-label-md text-label-md font-bold text-on-error-container flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-error text-[18px]">error</span>
-                  <span>
-                    {bi(
-                      `Words to reinforce (${session.wrongCards.length})`,
-                      `Các từ cần củng cố (${session.wrongCards.length} từ)`
-                    )}
-                  </span>
-                </span>
-                <span className="font-label-sm text-[11px] text-error font-bold">
-                  {bi("Needs practice", "Cần luyện thêm")}
-                </span>
-              </div>
-
-              <div className="divide-y divide-error/15 max-h-40 overflow-y-auto pr-1">
-                {session.wrongCards.map((card) => (
-                  <div key={card.id} className="py-2 flex items-center justify-between font-body-sm text-body-sm">
-                    <div>
-                      <strong className="text-on-error-container font-bold">{card.word}</strong>{" "}
-                      <span className="font-mono text-xs text-text-muted">{card.phoneticIpa}</span>
-                      <p className="font-body-sm text-xs text-text-muted mt-0.5">{card.meaning}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <button
-                onClick={handleRetryWrongCards}
-                className="w-full py-2.5 px-4 rounded-full font-label-md text-label-md font-bold bg-error hover:bg-error/90 text-on-error shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-[18px]">replay</span>
-                <span>
-                  {bi(
-                    `Retry these ${session.wrongCards.length} words now`,
-                    `Luyện lại ngay ${session.wrongCards.length} từ này`
-                  )}
-                </span>
-              </button>
-            </div>
-          )}
+          {/* Detailed Post-Session Review Table (Correct / Wrong / SRS Changes) */}
+          <SessionReviewTable
+            results={session.results || []}
+            wrongCardsCount={session.wrongCards?.length || 0}
+            onRetryWrongCards={handleRetryWrongCards}
+          />
 
           {/* Action Navigation Buttons */}
           <div className="flex flex-col sm:flex-row gap-3 pt-2">

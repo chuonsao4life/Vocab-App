@@ -15,7 +15,7 @@ import {
   BookOpen,
   ArrowRight,
 } from "lucide-react";
-import { GameMode } from "@/lib/store/use-game-store";
+import { GameMode, SessionWordCount, useGameStore } from "@/lib/store/use-game-store";
 import { useSrsSaver } from "@/lib/store/use-srs-saver";
 import { soundFX } from "@/lib/audio";
 import { ModalPortal } from "@/components/ui/modal-portal";
@@ -111,7 +111,14 @@ export function SelectGameModeModal({
   const router = useRouter();
   const { bi } = useI18n();
   const { decks } = useSrsSaver();
+  const { preferredSessionSize, setPreferredSessionSize } = useGameStore();
   const [selectedDeckId, setSelectedDeckId] = React.useState<string>(initialDeckId);
+  const [selectedCount, setSelectedCount] = React.useState<SessionWordCount>(
+    preferredSessionSize ?? 10
+  );
+  const [customCount, setCustomCount] = React.useState<string>("");
+
+  const COUNT_PRESETS: SessionWordCount[] = [5, 10, 15, 20, "all"];
 
   const localizedModes = React.useMemo(
     () => [
@@ -173,12 +180,14 @@ export function SelectGameModeModal({
     [bi]
   );
 
-  // Sync initialDeckId when modal opens
+  // Sync initialDeckId & preferredSessionSize when modal opens
   React.useEffect(() => {
     if (isOpen) {
       setSelectedDeckId(initialDeckId);
+      setSelectedCount(preferredSessionSize ?? 10);
+      setCustomCount("");
     }
-  }, [isOpen, initialDeckId]);
+  }, [isOpen, initialDeckId, preferredSessionSize]);
 
   // Compute card count for selected deck
   const allCardsCount = React.useMemo(() => {
@@ -197,14 +206,21 @@ export function SelectGameModeModal({
     return found ? found.name : "Bộ từ đã chọn";
   }, [decks, selectedDeckId]);
 
-  // Launch game immediately with chosen mode
+  const effectiveCount = React.useMemo(() => {
+    if (selectedDeckCardsCount === 0) return 0;
+    if (selectedCount === "all") return selectedDeckCardsCount;
+    return Math.max(1, Math.min(selectedDeckCardsCount, selectedCount));
+  }, [selectedDeckCardsCount, selectedCount]);
+
+  // Launch game immediately with chosen mode, deck, and word count
   const handleSelectMode = React.useCallback(
     (mode: GameMode) => {
       soundFX.playClick();
+      setPreferredSessionSize(selectedCount);
       onClose();
-      router.push(`/study/games?mode=${mode}&deckId=${selectedDeckId}`);
+      router.push(`/study/games?mode=${mode}&deckId=${selectedDeckId}&count=${selectedCount}`);
     },
-    [router, onClose, selectedDeckId]
+    [router, onClose, selectedDeckId, selectedCount, setPreferredSessionSize]
   );
 
   // Keyboard shortcut listener (1-6)
@@ -286,25 +302,82 @@ export function SelectGameModeModal({
           </div>
         </div>
 
-        {/* Deck Selector Strip */}
-        <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
-            <BookOpen className="h-4 w-4 text-emerald-600" />
-            <span>{bi("Target Deck:", "Bộ từ áp dụng:")}</span>
+        {/* Deck & Word Count Selector Strip */}
+        <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800/80 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <BookOpen className="h-4 w-4 text-emerald-600" />
+              <span>{bi("Target Deck:", "Bộ từ áp dụng:")}</span>
+            </div>
+            <div className="w-full sm:w-72">
+              <CustomDropdown
+                value={selectedDeckId}
+                onChange={(val) => setSelectedDeckId(val)}
+                options={[
+                  { value: "all", label: bi(`All Decks (${allCardsCount} words)`, `Tất cả bộ từ (${allCardsCount} từ)`) },
+                  ...decks.map((d) => ({
+                    value: d.id,
+                    label: `${d.name} (${d.cards.length} ${bi("words", "từ")})`,
+                  })),
+                ]}
+                className="w-full"
+              />
+            </div>
           </div>
-          <div className="w-full sm:w-72">
-            <CustomDropdown
-              value={selectedDeckId}
-              onChange={(val) => setSelectedDeckId(val)}
-              options={[
-                { value: "all", label: bi(`All Decks (${allCardsCount} words)`, `Tất cả bộ từ (${allCardsCount} từ)`) },
-                ...decks.map((d) => ({
-                  value: d.id,
-                  label: `${d.name} (${d.cards.length} ${bi("words", "từ")})`,
-                })),
-              ]}
-              className="w-full"
-            />
+
+          <div className="pt-2.5 border-t border-slate-200/70 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <Gamepad2 className="h-4 w-4 text-emerald-600" />
+              <span>
+                {bi("Words per session:", "Số từ mỗi lượt:")}{" "}
+                <strong className="text-slate-900 dark:text-white font-mono">
+                  {effectiveCount}/{selectedDeckCardsCount}
+                </strong>
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {COUNT_PRESETS.map((preset) => {
+                const isActive = selectedCount === preset;
+                const label = preset === "all" ? bi("All", "Tất cả") : String(preset);
+                return (
+                  <button
+                    key={String(preset)}
+                    type="button"
+                    onClick={() => {
+                      soundFX.playClick();
+                      setSelectedCount(preset);
+                      setPreferredSessionSize(preset);
+                      setCustomCount("");
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      isActive
+                        ? "bg-emerald-600 text-white shadow-2xs"
+                        : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-emerald-400"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+              <input
+                type="number"
+                min={1}
+                max={200}
+                value={customCount}
+                onChange={(e) => {
+                  setCustomCount(e.target.value);
+                  const parsed = Number.parseInt(e.target.value.trim(), 10);
+                  if (Number.isFinite(parsed) && parsed > 0) {
+                    const clamped = Math.max(1, Math.min(200, parsed));
+                    setSelectedCount(clamped);
+                    setPreferredSessionSize(clamped);
+                  }
+                }}
+                placeholder={bi("Custom", "Khác")}
+                aria-label={bi("Custom word count", "Số từ tùy chỉnh")}
+                className="w-16 h-7 px-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center font-mono text-xs font-bold text-slate-800 dark:text-white focus:outline-none focus:border-emerald-500"
+              />
+            </div>
           </div>
         </div>
 

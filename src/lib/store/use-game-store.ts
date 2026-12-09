@@ -1,6 +1,8 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { soundFX } from "@/lib/audio";
+import { calculateSrsRating, getTodayString, type SrsRating } from "@/lib/srs-engine";
+import { useSrsSaver } from "./use-srs-saver";
 
 export interface CardItem {
   id: string;
@@ -27,7 +29,26 @@ export type GameMode =
   | "mixed"
   | "crossword";
 
+export interface SessionAnswerRecord {
+  cardId: string;
+  card: CardItem;
+  isCorrect: boolean;
+  userAnswer?: string;
+  hintsUsed: number;
+  srsBefore: number;
+  srsAfter: number;
+  nextReviewDate: string;
+  coinsEarned: number;
+}
+
+export interface AnswerQuestionOptions {
+  userAnswer?: string;
+  cardId?: string;
+  manualSrsLevel?: number;
+}
+
 interface GameSessionState {
+  sessionId: string;
   mode: GameMode;
   questions: CardItem[];
   currentIndex: number;
@@ -37,12 +58,16 @@ interface GameSessionState {
   maxCombo: number;
   sessionCoins: number;
   isFinished: boolean;
+  rewardClaimed: boolean;
   lives: number; // Dành cho Game Nối từ (Khởi đầu 5 lives)
   timeRemaining: number; // Đếm ngược 30s cho Quiz / Matching
   hintsUsed: number;
   srsLevelChanges: Record<string, { from: number; to: number }>;
   wrongCards: CardItem[];
+  results: SessionAnswerRecord[];
 }
+
+export type SessionWordCount = number | "all";
 
 interface UserEconomyState {
   coins: number;
@@ -52,6 +77,7 @@ interface UserEconomyState {
   lastActiveDate: string | null;
   dailyReviewedCount: number;
   dailyGoal: number;
+  preferredSessionSize: SessionWordCount;
   equippedTheme: "default" | "cyberpunk" | "paper" | "midnight";
   ownedThemes: string[];
   soundEnabled: boolean;
@@ -61,15 +87,17 @@ interface UserEconomyState {
 
   // Actions
   setSoundEnabled: (enabled: boolean) => void;
+  setPreferredSessionSize: (size: SessionWordCount) => void;
   equipTheme: (theme: "default" | "cyberpunk" | "paper" | "midnight") => void;
   buyTheme: (themeId: string, costCoins: number) => boolean;
   startSession: (mode: GameMode, cards: CardItem[]) => void;
-  answerQuestion: (isCorrect: boolean, manualSrsLevel?: number) => void;
+  answerQuestion: (isCorrect: boolean, optionsOrLevel?: number | AnswerQuestionOptions) => void;
   useHint: () => number;
   tickTimer: () => void;
   loseLife: () => void;
   finishSession: () => void;
   addCoins: (amount: number) => void;
+  syncEconomyFromProfile: (coins: number, streak?: number, longestStreak?: number) => void;
   recordDailyActivity: () => void;
   incrementDailyReviewed: (count?: number) => void;
 }
@@ -98,6 +126,7 @@ export const useGameStore = create<UserEconomyState>()(
       lastActiveDate: new Date().toISOString().split("T")[0],
       dailyReviewedCount: 10,
       dailyGoal: 20,
+      preferredSessionSize: 10,
       equippedTheme: "default",
       ownedThemes: ["default"],
       soundEnabled: true,
@@ -108,6 +137,12 @@ export const useGameStore = create<UserEconomyState>()(
       setSoundEnabled: (enabled) => {
         soundFX.soundEnabled = enabled;
         set({ soundEnabled: enabled });
+      },
+
+      setPreferredSessionSize: (size) => {
+        const normalized: SessionWordCount =
+          size === "all" ? "all" : Math.max(1, Math.min(200, Math.floor(size)));
+        set({ preferredSessionSize: normalized });
       },
 
       equipTheme: (theme) => {
@@ -130,6 +165,7 @@ export const useGameStore = create<UserEconomyState>()(
       startSession: (mode, cards) => {
         set({
           session: {
+            sessionId: `sess_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
             mode,
             questions: cards,
             currentIndex: 0,
@@ -139,36 +175,64 @@ export const useGameStore = create<UserEconomyState>()(
             maxCombo: 0,
             sessionCoins: 0,
             isFinished: false,
+            rewardClaimed: false,
             lives: 5,
             timeRemaining: 30,
             hintsUsed: 0,
             srsLevelChanges: {},
             wrongCards: [],
+            results: [],
           },
         });
       },
 
-      answerQuestion: (isCorrect, manualSrsLevel) => {
+      answerQuestion: (isCorrect, optionsOrLevel) => {
         const state = get();
         const session = state.session;
         if (!session || session.isFinished) return;
 
-        const currentCard = session.questions[session.currentIndex];
-        const nextIndex = session.currentIndex + 1;
-        const isLastQuestion = nextIndex >= session.questions.length;
+        const opts: AnswerQuestionOptions =
+          typeof optionsOrLevel === "number"
+            ? { manualSrsLevel: optionsOrLevel }
+            : optionsOrLevel || {};
 
-        // Tính cấp độ SRS chuyển tiếp: Đúng min(5, L+1), Sai max(0, L-1)
-        const oldLevel = currentCard.srsLevel;
-        let newLevel = manualSrsLevel !== undefined
-          ? manualSrsLevel
-          : isCorrect
-          ? Math.min(5, oldLevel + 1)
-          : Math.max(0, oldLevel - 1);
+        const targetCard = opts.cardId
+          ? session.questions.find((q) => q.id === opts.cardId) ||
+            session.questions[session.currentIndex]
+          : session.questions[session.currentIndex];
 
+        if (!targetCard) return;
+
+        // Đọc SRS level mới nhất từ kho useSrsSaver (tránh dữ liệu cũ trong snapshot)
+        const latestCardFromDeck = useSrsSaver
+          .getState()
+          .decks.flatMap((d) => d.cards)
+          .find((c) => c.id === targetCard.id);
+        const oldLevel = latestCardFromDeck?.srsLevel ?? targetCard.srsLevel ?? 0;
+
+        // Tính lịch ôn tập SRS chuẩn qua srs-engine
+        const rating: SrsRating = !isCorrect
+          ? "again"
+          : session.hintsUsed > 0
+          ? "hard"
+          : "good";
+        const schedule = calculateSrsRating(oldLevel, rating, getTodayString());
+
+        if (opts.manualSrsLevel !== undefined) {
+          schedule.newLevel = opts.manualSrsLevel;
+          schedule.level = opts.manualSrsLevel;
+        }
+
+        // Ghi trực tiếp tiến độ học & SRS level mới vào kho từ useSrsSaver
+        useSrsSaver.getState().updateCardSrs(targetCard.id, schedule);
+
+        const newLevel = schedule.newLevel;
         const newSrsLevelChanges = {
           ...session.srsLevelChanges,
-          [currentCard.id]: { from: oldLevel, to: newLevel },
+          [targetCard.id]: { from: oldLevel, to: newLevel },
         };
+
+        const nextIndex = session.currentIndex + 1;
 
         if (isCorrect) {
           const newCombo = session.combo + 1;
@@ -187,6 +251,29 @@ export const useGameStore = create<UserEconomyState>()(
 
           const earnedCoins = baseCoins + streakBonus;
           const totalSessionCoins = Math.min(session.sessionCoins + earnedCoins, 5000);
+
+          const record: SessionAnswerRecord = {
+            cardId: targetCard.id,
+            card: {
+              ...targetCard,
+              srsLevel: newLevel,
+              nextReviewDate: schedule.nextReviewDate,
+              lastReviewedAt: getTodayString(),
+            },
+            isCorrect: true,
+            userAnswer: opts.userAnswer,
+            hintsUsed: session.hintsUsed,
+            srsBefore: oldLevel,
+            srsAfter: newLevel,
+            nextReviewDate: schedule.nextReviewDate,
+            coinsEarned: earnedCoins,
+          };
+
+          const updatedResults = [...(session.results || []), record];
+          const isLastQuestion =
+            session.mode === "matching"
+              ? updatedResults.length >= session.questions.length
+              : nextIndex >= session.questions.length;
 
           // Phát âm thanh
           if (session.mode === "quiz") {
@@ -210,15 +297,40 @@ export const useGameStore = create<UserEconomyState>()(
               timeRemaining: 30,
               srsLevelChanges: newSrsLevelChanges,
               wrongCards: session.wrongCards || [],
+              results: updatedResults,
             },
           });
+
+          if (isLastQuestion) {
+            get().finishSession();
+          }
         } else {
           // Trả lời Sai
           soundFX.playWrong();
-          const isAlreadyInWrong = (session.wrongCards || []).some((c) => c.id === currentCard.id);
+          const isAlreadyInWrong = (session.wrongCards || []).some((c) => c.id === targetCard.id);
           const updatedWrongCards = isAlreadyInWrong
             ? session.wrongCards || []
-            : [...(session.wrongCards || []), currentCard];
+            : [...(session.wrongCards || []), targetCard];
+
+          const record: SessionAnswerRecord = {
+            cardId: targetCard.id,
+            card: {
+              ...targetCard,
+              srsLevel: newLevel,
+              nextReviewDate: schedule.nextReviewDate,
+              lastReviewedAt: getTodayString(),
+            },
+            isCorrect: false,
+            userAnswer: opts.userAnswer,
+            hintsUsed: session.hintsUsed,
+            srsBefore: oldLevel,
+            srsAfter: newLevel,
+            nextReviewDate: schedule.nextReviewDate,
+            coinsEarned: 0,
+          };
+
+          const updatedResults = [...(session.results || []), record];
+          const isLastQuestion = nextIndex >= session.questions.length;
 
           set({
             session: {
@@ -231,12 +343,13 @@ export const useGameStore = create<UserEconomyState>()(
               timeRemaining: 30,
               srsLevelChanges: newSrsLevelChanges,
               wrongCards: updatedWrongCards,
+              results: updatedResults,
             },
           });
-        }
 
-        if (isLastQuestion) {
-          get().finishSession();
+          if (isLastQuestion) {
+            get().finishSession();
+          }
         }
       },
 
@@ -284,17 +397,16 @@ export const useGameStore = create<UserEconomyState>()(
 
       finishSession: () => {
         const { session, coins } = get();
-        if (!session) return;
+        if (!session || session.rewardClaimed) return;
 
         const earned = session.sessionCoins;
         const newCoinBalance = coins + earned;
+        const totalReviewed = session.correctCount + session.wrongCount;
 
-        // Cập nhật Chuỗi ngày học (Daily Streak) chuẩn xác theo ngày nếu đạt kết quả tốt
-        if (session.correctCount >= 3) {
+        // Cập nhật Chuỗi ngày học (Daily Streak) & tổng số từ ôn trong ngày
+        if (totalReviewed > 0) {
           get().recordDailyActivity();
-        }
-        if (session.correctCount > 0) {
-          get().incrementDailyReviewed(session.correctCount);
+          get().incrementDailyReviewed(totalReviewed);
         }
 
         set({
@@ -302,6 +414,7 @@ export const useGameStore = create<UserEconomyState>()(
           session: {
             ...session,
             isFinished: true,
+            rewardClaimed: true,
           },
         });
       },
@@ -349,6 +462,14 @@ export const useGameStore = create<UserEconomyState>()(
         set({ coins: get().coins + amount });
       },
 
+      syncEconomyFromProfile: (coins, streak, longestStreak) => {
+        set((state) => ({
+          coins,
+          currentStreak: streak !== undefined ? streak : state.currentStreak,
+          longestStreak: longestStreak !== undefined ? longestStreak : state.longestStreak,
+        }));
+      },
+
       incrementDailyReviewed: (count = 1) => {
         const today = new Date().toISOString().split("T")[0];
         const { lastActiveDate, dailyReviewedCount } = get();
@@ -369,6 +490,7 @@ export const useGameStore = create<UserEconomyState>()(
         lastActiveDate: state.lastActiveDate,
         dailyReviewedCount: state.dailyReviewedCount,
         dailyGoal: state.dailyGoal,
+        preferredSessionSize: state.preferredSessionSize,
         equippedTheme: state.equippedTheme,
         ownedThemes: state.ownedThemes,
         soundEnabled: state.soundEnabled,

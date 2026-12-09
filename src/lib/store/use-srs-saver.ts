@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { CardItem } from "./use-game-store";
+import type { CardItem } from "./use-game-store";
 import { INITIAL_DECKS, DeckItem } from "@/lib/data/roadmaps";
 import { soundFX } from "@/lib/audio";
 import { getTodayString, SrsScheduleResult } from "@/lib/srs-engine";

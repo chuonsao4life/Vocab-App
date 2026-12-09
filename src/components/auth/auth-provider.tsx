@@ -3,6 +3,7 @@
 import * as React from "react";
 import { User } from "@supabase/supabase-js";
 import { createClient } from "@/utils/supabase/client";
+import { useGameStore } from "@/lib/store/use-game-store";
 
 export interface UserProfile {
   id: string;
@@ -16,12 +17,20 @@ export interface UserProfile {
   streak_freeze_active: boolean;
 }
 
+export interface GamificationSyncPayload {
+  coinsDelta?: number;
+  streakCount?: number;
+  longestStreak?: number;
+  lastStudyDate?: string;
+}
+
 interface AuthContextType {
   user: User | null;
   profile: UserProfile | null;
   isLoading: boolean;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
+  syncGamificationDelta: (payload: GamificationSyncPayload) => Promise<void>;
 }
 
 const AuthContext = React.createContext<AuthContextType>({
@@ -30,6 +39,7 @@ const AuthContext = React.createContext<AuthContextType>({
   isLoading: true,
   signOut: async () => {},
   refreshProfile: async () => {},
+  syncGamificationDelta: async () => {},
 });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -49,7 +59,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           .single();
 
         if (data && !error) {
-          setProfile(data as UserProfile);
+          const loadedProfile = data as UserProfile;
+          setProfile(loadedProfile);
+          useGameStore
+            .getState()
+            .syncEconomyFromProfile(
+              loadedProfile.coins,
+              loadedProfile.streak_count,
+              loadedProfile.longest_streak
+            );
         } else {
           // Fallback từ metadata nếu trigger chưa kịp ghi
           const metaName =
@@ -150,6 +168,59 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [supabase, fetchProfile]);
 
+  const syncGamificationDelta = React.useCallback(
+    async ({ coinsDelta = 0, streakCount, longestStreak, lastStudyDate }: GamificationSyncPayload) => {
+      if (!user) return;
+
+      const today = lastStudyDate || new Date().toISOString().split("T")[0];
+      let nextValues: {
+        coins: number;
+        streak_count: number;
+        longest_streak: number;
+        last_study_date: string;
+      } | null = null;
+
+      setProfile((prev) => {
+        const baseCoins = prev?.coins ?? useGameStore.getState().coins ?? 0;
+        const baseStreak = prev?.streak_count ?? useGameStore.getState().currentStreak ?? 1;
+        const baseLongest = prev?.longest_streak ?? useGameStore.getState().longestStreak ?? baseStreak;
+
+        const nextCoins = Math.max(0, baseCoins + coinsDelta);
+        const nextStreak = streakCount !== undefined ? Math.max(baseStreak, streakCount) : baseStreak;
+        const nextLongest = Math.max(baseLongest, longestStreak ?? nextStreak, nextStreak);
+
+        nextValues = {
+          coins: nextCoins,
+          streak_count: nextStreak,
+          longest_streak: nextLongest,
+          last_study_date: today,
+        };
+
+        if (!prev) return prev;
+        return {
+          ...prev,
+          ...nextValues,
+        };
+      });
+
+      if (!nextValues) return;
+
+      try {
+        const { error } = await supabase
+          .from("profiles")
+          .update(nextValues)
+          .eq("id", user.id);
+
+        if (error) {
+          console.warn("Could not persist gamification delta to Supabase profiles:", error.message);
+        }
+      } catch (err) {
+        console.warn("Failed to sync gamification delta:", err);
+      }
+    },
+    [user, supabase]
+  );
+
   const handleSignOut = React.useCallback(async () => {
     await supabase.auth.signOut();
     setUser(null);
@@ -165,6 +236,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         signOut: handleSignOut,
         refreshProfile,
+        syncGamificationDelta,
       }}
     >
       {children}
