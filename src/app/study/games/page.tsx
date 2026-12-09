@@ -4,95 +4,144 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import confetti from "canvas-confetti";
-import {
-  Gamepad2,
-  Clock,
-  Heart,
-  Volume2,
-  Sparkles,
-  ArrowLeft,
-  Flame,
-  RotateCcw,
-  Trophy,
-  Check,
-  X,
-  Coins,
-  Lightbulb,
-  HelpCircle,
-  Zap,
-  RotateCw,
-  Layers,
-  BookOpen,
-  AlertCircle,
-  Play,
-  ChevronDown,
-  CheckCircle2,
-  Snail,
-  Eye,
-} from "lucide-react";
 import { CardItem, GameMode, useGameStore } from "@/lib/store/use-game-store";
 import { useSrsSaver } from "@/lib/store/use-srs-saver";
 import { soundFX } from "@/lib/audio";
-import { CustomDropdown, DropdownOption } from "@/components/ui/custom-dropdown";
-import { KeyboardBadge } from "@/components/ui/keyboard-badge";
 import { isAnswerCorrect, normalizeAnswer } from "@/lib/grammar-utils";
+import { useI18n } from "@/lib/i18n";
 
-const CORE_GAME_MODES: {
+interface CoreGameModeMeta {
   id: GameMode;
+  num: number;
   name: string;
   badge: string;
   desc: string;
   rewardCoins: number;
-}[] = [
+  icon: string;
+}
+
+const CORE_GAME_MODES: CoreGameModeMeta[] = [
   {
     id: "flashcard",
-    name: "Flashcard phản xạ",
+    num: 1,
+    name: "Flashcard",
     badge: "+5 Xu",
-    desc: "Lật thẻ và đánh giá khả năng ghi nhớ siêu tốc",
+    desc: "Lật thẻ hai chiều và tự đánh giá khả năng ghi nhớ siêu tốc theo chu kỳ ngắt quãng Leitner.",
     rewardCoins: 5,
+    icon: "view_carousel",
   },
   {
     id: "quiz",
-    name: "Trắc nghiệm 4 đáp án",
+    num: 2,
+    name: "Trắc nghiệm",
     badge: "+10 Xu",
-    desc: "Chọn nhanh 1 trong 4 nghĩa tiếng Việt chính xác",
+    desc: "Chọn nhanh 1 trong 4 nghĩa tiếng Việt chính xác dưới sức ép thời gian nhằm tạo phản xạ vô điều kiện.",
     rewardCoins: 10,
+    icon: "checklist",
   },
   {
     id: "matching",
-    name: "Nối từ nhanh",
+    num: 3,
+    name: "Nối từ",
     badge: "+10 Xu",
-    desc: "Ghép các cặp từ tiếng Anh và nghĩa tiếng Việt tương ứng",
+    desc: "Ghép các cặp từ tiếng Anh và nghĩa tiếng Việt tương ứng thật chuẩn xác để làm biến mất các khối từ.",
     rewardCoins: 10,
+    icon: "join_inner",
   },
   {
     id: "typing",
+    num: 4,
     name: "Gõ từ ngữ cảnh",
     badge: "+10 Xu",
-    desc: "Đọc nghĩa tiếng Việt và gõ lại chính xác từ vựng",
+    desc: "Đọc câu văn mẫu, gợi ý định nghĩa tiếng Việt và gõ lại chính xác từ vựng vào chỗ trống với tính năng Active Recall.",
     rewardCoins: 10,
+    icon: "keyboard",
   },
   {
     id: "listening",
-    name: "Nghe viết chính tả",
+    num: 5,
+    name: "Nghe chính tả",
     badge: "+15 Xu",
-    desc: "Nghe audio phát âm bản xứ và gõ lại từ vựng",
+    desc: "Nghe audio phát âm bản xứ chuẩn ngữ âm học, nhận diện ngữ điệu và gõ lại từ vựng để mở khóa audio tiếp theo.",
     rewardCoins: 15,
+    icon: "headphones",
   },
   {
     id: "mixed",
-    name: "Thử thách xen kẽ",
+    num: 6,
+    name: "Xen kẽ",
     badge: "+20 Xu",
-    desc: "Luyện phản xạ kết hợp xen kẽ cả 4 hình thức thử thách",
+    desc: "Luyện phản xạ kết hợp xen kẽ cả 5 hình thức thử thách đỉnh cao. Phương pháp ghi nhớ sâu nhất theo chuẩn thần kinh học!",
     rewardCoins: 20,
+    icon: "bolt",
   },
 ];
 
 function GamesHubContent() {
   const router = useRouter();
+  const { bi } = useI18n();
   const searchParams = useSearchParams();
 
-  // Mode from URL query (fallback to quiz)
+  const localizedModes = React.useMemo(
+    () => [
+      {
+        ...CORE_GAME_MODES[0],
+        name: "Flashcard",
+        badge: bi("+5 Coins", "+5 Xu"),
+        desc: bi(
+          "Flip two-sided cards and self-grade rapid recall using Leitner spaced repetition.",
+          "Lật thẻ hai chiều và tự đánh giá khả năng ghi nhớ siêu tốc theo chu kỳ ngắt quãng Leitner."
+        ),
+      },
+      {
+        ...CORE_GAME_MODES[1],
+        name: bi("Quiz", "Trắc nghiệm"),
+        badge: bi("+10 Coins", "+10 Xu"),
+        desc: bi(
+          "Choose 1 of 4 meanings under time pressure to build instant semantic reflexes.",
+          "Chọn nhanh 1 trong 4 nghĩa tiếng Việt chính xác dưới sức ép thời gian nhằm tạo phản xạ vô điều kiện."
+        ),
+      },
+      {
+        ...CORE_GAME_MODES[2],
+        name: bi("Matching", "Nối từ"),
+        badge: bi("+10 Coins", "+10 Xu"),
+        desc: bi(
+          "Pair English words with their matching definitions accurately to clear the board.",
+          "Ghép các cặp từ tiếng Anh và nghĩa tiếng Việt tương ứng thật chuẩn xác để làm biến mất các khối từ."
+        ),
+      },
+      {
+        ...CORE_GAME_MODES[3],
+        name: bi("Typing", "Gõ từ ngữ cảnh"),
+        badge: bi("+10 Coins", "+10 Xu"),
+        desc: bi(
+          "Read the definition cue and type the exact vocabulary word using Active Recall.",
+          "Đọc câu văn mẫu, gợi ý định nghĩa tiếng Việt và gõ lại chính xác từ vựng vào chỗ trống với tính năng Active Recall."
+        ),
+      },
+      {
+        ...CORE_GAME_MODES[4],
+        name: bi("Listening", "Nghe chính tả"),
+        badge: bi("+15 Coins", "+15 Xu"),
+        desc: bi(
+          "Listen to native pronunciation and spell the word accurately to unlock the next audio.",
+          "Nghe audio phát âm bản xứ chuẩn ngữ âm học, nhận diện ngữ điệu và gõ lại từ vựng để mở khóa audio tiếp theo."
+        ),
+      },
+      {
+        ...CORE_GAME_MODES[5],
+        name: bi("Mixed", "Xen kẽ"),
+        badge: bi("+20 Coins", "+20 Xu"),
+        desc: bi(
+          "Train reflexes across all 5 challenge formats randomized for maximum long-term recall!",
+          "Luyện phản xạ kết hợp xen kẽ cả 5 hình thức thử thách đỉnh cao. Phương pháp ghi nhớ sâu nhất theo chuẩn thần kinh học!"
+        ),
+      },
+    ],
+    [bi]
+  );
+
   const initialMode = (searchParams.get("mode") as GameMode) || "quiz";
   const initialDeckId = searchParams.get("deckId") || "all";
 
@@ -116,6 +165,9 @@ function GamesHubContent() {
     !searchParams.get("mode")
   );
 
+  const [deckDropdownOpen, setDeckDropdownOpen] = React.useState(false);
+  const dropdownRef = React.useRef<HTMLDivElement>(null);
+
   // Audio speed for Listening mode: 1.0x vs 0.8x
   const [audioSpeed, setAudioSpeed] = React.useState<number>(1.0);
 
@@ -125,7 +177,18 @@ function GamesHubContent() {
   // Typing & Listening input
   const [typedInput, setTypedInput] = React.useState("");
 
-  // Global cards pool from all decks (guarantees distractors & fallback)
+  // Close dropdown on outside click
+  React.useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setDeckDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  // Global cards pool from all decks
   const allGlobalCards = React.useMemo(() => {
     return decks.flatMap((d) => d.cards);
   }, [decks]);
@@ -136,6 +199,12 @@ function GamesHubContent() {
     const target = decks.find((d) => d.id === selectedDeckId);
     return target ? target.cards : allGlobalCards;
   }, [decks, selectedDeckId, allGlobalCards]);
+
+  const selectedDeckName = React.useMemo(() => {
+    if (selectedDeckId === "all") return `Tất cả bộ từ (${allGlobalCards.length} từ)`;
+    const target = decks.find((d) => d.id === selectedDeckId);
+    return target ? `${target.name} (${target.cards.length} từ)` : `Tất cả bộ từ`;
+  }, [selectedDeckId, decks, allGlobalCards]);
 
   // Sync state if URL query params change
   React.useEffect(() => {
@@ -162,8 +231,8 @@ function GamesHubContent() {
       setIsSelectingMode(false);
       setTypedInput("");
       setIsFlashcardFlipped(false);
+      setDeckDropdownOpen(false);
 
-      // Determine cards pool
       let pool = customCards || allGlobalCards;
       if (!customCards && deckIdToUse !== "all") {
         const found = decks.find((d) => d.id === deckIdToUse);
@@ -172,22 +241,17 @@ function GamesHubContent() {
         }
       }
 
-      if (pool.length === 0) {
-        return;
-      }
+      if (pool.length === 0) return;
 
-      // Shuffle pool
       const shuffled = [...pool].sort(() => 0.5 - Math.random());
-
-      // In matching mode, if pool < 4, pad with global cards to have at least 4 pairs
       let selectedQuestions: CardItem[] = [];
+
       if (modeToLaunch === "matching") {
         if (shuffled.length >= 8) {
           selectedQuestions = shuffled.slice(0, 8);
         } else if (shuffled.length >= 4) {
           selectedQuestions = shuffled.slice(0, shuffled.length);
         } else {
-          // Pad with global cards
           const seen = new Set(shuffled.map((c) => c.id));
           const padding = allGlobalCards.filter((c) => !seen.has(c.id)).slice(0, 4 - shuffled.length);
           selectedQuestions = [...shuffled, ...padding];
@@ -197,14 +261,12 @@ function GamesHubContent() {
       }
 
       startSession(modeToLaunch, selectedQuestions);
-
-      // Update URL shallowly
       router.replace(`/study/games?mode=${modeToLaunch}&deckId=${deckIdToUse}`, { scroll: false });
     },
     [allGlobalCards, decks, selectedDeckId, startSession, router]
   );
 
-  // Mount effect: Start session if mode is specified in URL query
+  // Mount effect
   React.useEffect(() => {
     const paramMode = searchParams.get("mode") as GameMode | null;
     if (paramMode && CORE_GAME_MODES.some((m) => m.id === paramMode)) {
@@ -214,7 +276,7 @@ function GamesHubContent() {
     }
   }, []);
 
-  // Keyboard shortcut listener (1-6) when choosing mode
+  // Keyboard shortcut listener (1-6) when in hub
   React.useEffect(() => {
     if (!isSelectingMode) return;
 
@@ -228,19 +290,28 @@ function GamesHubContent() {
         "5": "listening",
         "6": "mixed",
       };
-      if (keyMap[e.key]) {
+
+      const key = e.key;
+      if (keyMap[key]) {
         e.preventDefault();
-        handleLaunchGame(keyMap[e.key], selectedDeckId);
+        const targetCard = document.getElementById(`mode-${key}`);
+        if (targetCard) {
+          targetCard.classList.add("ring-4", "ring-accent-electric", "scale-[1.02]");
+          setTimeout(() => {
+            targetCard.classList.remove("ring-4", "ring-accent-electric", "scale-[1.02]");
+          }, 350);
+          targetCard.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+        setTimeout(() => {
+          handleLaunchGame(keyMap[key], selectedDeckId);
+        }, 150);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isSelectingMode, handleLaunchGame, selectedDeckId]);
 
-  // --------------------------------------------------------------------------
-  // TIMER SAFETY: 30s COUNTDOWN FOR TIMED MODES (QUIZ, MATCHING)
-  // Dependencies are stable, interval runs cleanly without restart jitter
-  // --------------------------------------------------------------------------
+  // Timer: 30s countdown for timed modes
   React.useEffect(() => {
     if (!session || session.isFinished) return;
     if (session.mode === "quiz" || session.mode === "matching") {
@@ -253,36 +324,30 @@ function GamesHubContent() {
 
   const currentCard = session?.questions[session?.currentIndex ?? 0];
 
-  // Auto-reset input & flip states when card index changes
   React.useEffect(() => {
     setTypedInput("");
     setIsFlashcardFlipped(false);
   }, [session?.currentIndex, session?.mode]);
 
-  // Auto pronunciation when card appears in Listening mode
+  // Auto pronunciation in Listening mode
   React.useEffect(() => {
     if (session && !session.isFinished && session.mode === "listening" && currentCard) {
       soundFX.speak(currentCard.word, "en-US", audioSpeed);
     }
   }, [session?.currentIndex, session?.mode, currentCard, audioSpeed, session?.isFinished]);
 
-  // --------------------------------------------------------------------------
-  // 1. FLASHCARD MODE LOGIC
-  // --------------------------------------------------------------------------
+  // Flashcard mode shortcuts
   React.useEffect(() => {
     if (session?.mode !== "flashcard" || session.isFinished) return;
 
     const handleFlashcardKeyDown = (e: KeyboardEvent) => {
-      // Bỏ qua nếu đang nhập liệu trong input/textarea
       if (["INPUT", "TEXTAREA"].includes((e.target as HTMLElement)?.tagName)) return;
 
-      // Space or Enter to flip (ngăn chặn page cuộn xuống)
       if (e.code === "Space" || e.key === " " || e.code === "Enter") {
         e.preventDefault();
         setIsFlashcardFlipped((prev) => !prev);
         return;
       }
-      // 1: Chưa nhớ rõ, 2: Đã thuộc (chỉ cho phép khi ĐÃ lật thẻ)
       if (isFlashcardFlipped) {
         if (e.key === "1") {
           e.preventDefault();
@@ -298,16 +363,12 @@ function GamesHubContent() {
     return () => window.removeEventListener("keydown", handleFlashcardKeyDown);
   }, [session?.mode, session?.isFinished, isFlashcardFlipped, answerQuestion]);
 
-  // --------------------------------------------------------------------------
-  // 2. QUIZ MODE LOGIC (4 OPTIONS WITH PADDED DISTRACTORS)
-  // Guarantees 4 distinct options from global pool if current deck is small
-  // --------------------------------------------------------------------------
+  // Quiz mode distractors
   const quizOptions = React.useMemo(() => {
     if (!currentCard) return [];
     const distractors: CardItem[] = [];
     const seenMeanings = new Set<string>([normalizeAnswer(currentCard.meaning)]);
 
-    // Draw distractors from all global cards to guarantee 4 unique options
     const shuffledPool = [...allGlobalCards].sort(() => 0.5 - Math.random());
     for (const c of shuffledPool) {
       if (distractors.length >= 3) break;
@@ -321,7 +382,7 @@ function GamesHubContent() {
     return [...distractors, currentCard].sort(() => 0.5 - Math.random());
   }, [currentCard, allGlobalCards]);
 
-  // Quiz keyboard shortcuts (1, 2, 3, 4)
+  // Quiz shortcuts (1-4)
   React.useEffect(() => {
     if (session?.mode !== "quiz" || session.isFinished) return;
 
@@ -338,14 +399,11 @@ function GamesHubContent() {
     return () => window.removeEventListener("keydown", handleQuizKeyDown);
   }, [session?.mode, session?.isFinished, quizOptions, currentCard, answerQuestion]);
 
-  // --------------------------------------------------------------------------
-  // 3. MATCHING MODE LOGIC (ADAPTIVE PAIR COUNT)
-  // --------------------------------------------------------------------------
+  // Matching Mode State
   const [selectedEnglishId, setSelectedEnglishId] = React.useState<string | null>(null);
   const [selectedMeaningId, setSelectedMeaningId] = React.useState<string | null>(null);
   const [matchedIds, setMatchedIds] = React.useState<string[]>([]);
 
-  // Reset matching selections on session start
   React.useEffect(() => {
     setMatchedIds([]);
     setSelectedEnglishId(null);
@@ -371,7 +429,6 @@ function GamesHubContent() {
       setSelectedMeaningId(null);
       answerQuestion(true);
 
-      // Finish session when all pairs matched
       if (nextMatched.length >= totalPairs) {
         confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 } });
         finishSession();
@@ -400,9 +457,6 @@ function GamesHubContent() {
     }
   };
 
-  // --------------------------------------------------------------------------
-  // 4 & 5. TYPING & LISTENING LOGIC
-  // --------------------------------------------------------------------------
   const handleTypingSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentCard || !typedInput.trim()) return;
@@ -412,9 +466,6 @@ function GamesHubContent() {
     setTypedInput("");
   };
 
-  // --------------------------------------------------------------------------
-  // 6. MIXED MODE SUB-QUESTION FORMAT GENERATOR
-  // --------------------------------------------------------------------------
   const mixedSubMode = React.useMemo(() => {
     if (session?.mode !== "mixed" || !session) return "quiz";
     const subModes: Array<"quiz" | "typing" | "listening" | "flashcard"> = [
@@ -426,17 +477,12 @@ function GamesHubContent() {
     return subModes[session.currentIndex % subModes.length];
   }, [session?.mode, session?.currentIndex]);
 
-  // --------------------------------------------------------------------------
-  // --------------------------------------------------------------------------
-  // 7. END-OF-GAME: RETRY WRONG ANSWERS IMMEDIATELY
-  // --------------------------------------------------------------------------
   const handleRetryWrongCards = () => {
     if (!session || !session.wrongCards || session.wrongCards.length === 0) return;
     soundFX.playClick();
     handleLaunchGame(activeMode, selectedDeckId, session.wrongCards);
   };
 
-  // Calculate Accuracy
   const accuracyPercent = React.useMemo(() => {
     if (!session) return 100;
     const total = session.correctCount + session.wrongCount;
@@ -445,214 +491,698 @@ function GamesHubContent() {
   }, [session?.correctCount, session?.wrongCount]);
 
   return (
-    <div className="space-y-8 select-none">
+    <div className="w-full max-w-[1280px] mx-auto px-margin-mobile md:px-margin py-8 md:py-12 space-y-8 select-none">
       {/* ========================================================================= */}
-      {/* HEADER: TITLE, DECK SELECTOR & MODE TABS */}
+      {/* 1. TOP SECTION: HEADER & SMART DECK SELECTOR */}
       {/* ========================================================================= */}
-      <div className="p-6 sm:p-7 rounded-3xl bg-white dark:bg-[#121826] border border-slate-200/90 dark:border-slate-800 shadow-sm space-y-6">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-3">
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300/80 shadow-2xs">
-                Ôn tập từ vựng • 6 Chế độ
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border border-amber-300/80 shadow-2xs">
-                <Flame className="h-3.5 w-3.5 text-amber-500 fill-amber-500 animate-pulse" />
-                <span>Combo x{session?.combo || 0}</span>
-              </span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight font-display text-slate-900 dark:text-white mt-1">
-              Phòng ôn tập từ vựng
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
-              Rèn luyện trí nhớ tức thời, phản xạ từ vựng tiếng Anh qua 6 chế độ game tương tác và tích lũy Xu thưởng.
-            </p>
+      <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-2">
+        <div className="max-w-3xl space-y-3">
+          {/* Badges Stack */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-container text-accent-forest font-label-md text-label-md uppercase tracking-wider font-bold">
+              <span className="w-2 h-2 rounded-full bg-accent-forest animate-pulse" />
+              {bi("Vocabulary Review • 6 Modes", "Ôn tập từ vựng • 6 chế độ")}
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-subtle text-accent-forest font-label-md text-label-md font-bold">
+              <span className="material-symbols-outlined text-error text-[18px]">local_fire_department</span>
+              {bi(`x${session?.combo || 3} Reflex Combo`, `Combo x${session?.combo || 3} phản xạ`)}
+            </span>
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-tertiary-container/30 text-tertiary font-label-sm text-label-sm">
+              <span className="material-symbols-outlined text-[16px]">verified</span>
+              SRS 3.4
+            </span>
           </div>
 
-          {/* DECK SELECTOR DROPDOWN */}
-          <div className="flex items-center gap-2 self-start lg:self-auto">
-            <span className="text-xs font-semibold text-slate-500 whitespace-nowrap">Bộ từ:</span>
-            <CustomDropdown
-              value={selectedDeckId}
-              onChange={(val) => handleLaunchGame(activeMode, val)}
-              options={[
-                { value: "all", label: `Tất cả bộ từ (${allGlobalCards.length} từ)` },
-                ...decks.map((d) => ({
-                  value: d.id,
-                  label: `${d.name} (${d.cards.length} từ)`,
-                })),
-              ]}
-              className="w-56 sm:w-64"
-            />
-          </div>
+          {/* Main Title */}
+          <h1 className="font-headline-lg text-headline-lg md:font-display-lg md:text-display-lg text-accent-forest font-extrabold tracking-tight">
+            {bi("Vocabulary Practice Arena", "Phòng ôn tập từ vựng")}
+          </h1>
+
+          {/* Description */}
+          <p className="font-body-md text-body-md text-text-muted leading-relaxed max-w-2xl">
+            {bi(
+              "Train rapid memory recall and English vocabulary reflexes across 6 interactive SRS game modes while earning bonus Coins.",
+              "Rèn luyện trí nhớ tức thời, phản xạ từ vựng tiếng Anh qua 6 chế độ game tương tác chuẩn thuật toán lặp lại ngắt quãng (SRS) và tích lũy Xu thưởng nâng hạng."
+            )}
+          </p>
         </div>
 
-        {/* 6 CORE MODE SELECTOR TABS */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80">
-          {CORE_GAME_MODES.map((m) => {
+        {/* Smart Deck Filter Dropdown & Status */}
+        <div className="flex flex-col sm:flex-row lg:flex-col items-start lg:items-end gap-2.5 w-full sm:w-auto">
+          <div className="relative w-full sm:w-72" ref={dropdownRef}>
+            <label className="block font-label-sm text-label-sm text-text-muted mb-1.5 font-bold uppercase tracking-wider">
+              {bi("Practice Deck Source", "Nguồn từ vựng ôn tập")}
+            </label>
+            <div className="relative group">
+              <button
+                id="deckDropdownBtn"
+                type="button"
+                onClick={() => setDeckDropdownOpen((prev) => !prev)}
+                className="w-full h-[52px] px-4 rounded-2xl bg-surface-card hover:bg-surface-subtle/50 text-accent-forest font-label-lg text-label-lg flex items-center justify-between shadow-xs transition-all text-left border border-hairline-border"
+              >
+                <span className="flex items-center gap-2 truncate">
+                  <span className="material-symbols-outlined text-primary text-[20px]">folder_special</span>
+                  <span className="font-bold truncate">{selectedDeckName}</span>
+                </span>
+                <span className="material-symbols-outlined text-text-muted transition-transform duration-200 group-hover:translate-y-0.5">
+                  {deckDropdownOpen ? "expand_less" : "expand_more"}
+                </span>
+              </button>
+
+              {/* Dropdown Menu */}
+              {deckDropdownOpen && (
+                <div
+                  id="deckMenu"
+                  className="absolute right-0 mt-2 w-72 bg-surface-card rounded-2xl shadow-xl p-2 z-30 space-y-1 border border-hairline-border"
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleLaunchGame(activeMode, "all")}
+                    className={`w-full text-left px-3 py-2.5 rounded-xl font-label-md flex items-center justify-between transition-colors ${
+                      selectedDeckId === "all"
+                        ? "bg-surface-subtle text-accent-forest font-bold"
+                        : "hover:bg-surface-subtle/50 text-text-muted"
+                    }`}
+                  >
+                    <span>
+                      {bi(`All Decks (${allGlobalCards.length} words)`, `Tất cả bộ từ (${allGlobalCards.length} từ)`)}
+                    </span>
+                    <span className="text-label-sm px-2 py-0.5 rounded-full bg-primary-container text-accent-forest font-bold">
+                      {allGlobalCards.length} {bi("words", "từ")}
+                    </span>
+                  </button>
+                  {decks.map((d) => (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() => handleLaunchGame(activeMode, d.id)}
+                      className={`w-full text-left px-3 py-2.5 rounded-xl font-label-md flex items-center justify-between transition-colors ${
+                        selectedDeckId === d.id
+                          ? "bg-surface-subtle text-accent-forest font-bold"
+                          : "hover:bg-surface-subtle/50 text-text-muted"
+                      }`}
+                    >
+                      <span className="truncate pr-2">{d.name}</span>
+                      <span className="text-label-sm font-mono opacity-80">
+                        {d.cards.length} {bi("words", "từ")}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Status Indicator Pill */}
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-card shadow-xs text-accent-forest font-label-sm text-label-sm border border-hairline-border">
+            <span className="w-2 h-2 rounded-full bg-accent-electric animate-ping" />
+            <span className="font-bold">
+              {currentDeckCards.length}/{allGlobalCards.length} {bi("words", "từ")}
+            </span>
+            <span className="text-text-muted">{bi("ready for review", "sẵn sàng lặp lại ngay")}</span>
+          </div>
+        </div>
+      </section>
+
+      {/* ========================================================================= */}
+      {/* 2. SECTION 2: HORIZONTAL QUICK BAR */}
+      {/* ========================================================================= */}
+      <section className="bg-surface-card rounded-2xl md:rounded-full p-2.5 shadow-xs border border-hairline-border flex flex-col xl:flex-row items-center justify-between gap-3">
+        {/* Fast Mode Switchers */}
+        <div className="flex items-center gap-2 overflow-x-auto w-full xl:w-auto pb-1 xl:pb-0 scrollbar-none">
+          {localizedModes.map((m) => {
+            const isFeatured = m.id === "mixed";
             const isActive = activeMode === m.id && !isSelectingMode;
+
             return (
               <button
                 key={m.id}
+                type="button"
                 onClick={() => handleLaunchGame(m.id, selectedDeckId)}
-                className={`p-3 rounded-2xl border text-left transition-all flex flex-col justify-between shadow-2xs group cursor-pointer ${
-                  isActive
-                    ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 text-emerald-900 dark:text-emerald-100 font-bold ring-2 ring-emerald-500/30"
-                    : "bg-slate-50/70 dark:bg-slate-900/40 border-slate-200/80 dark:border-slate-800 hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300"
+                className={`shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-full transition-colors group cursor-pointer ${
+                  isFeatured
+                    ? "bg-accent-forest text-on-primary hover:bg-accent-forest/90 font-label-md text-label-md"
+                    : isActive
+                    ? "bg-primary-container text-accent-forest font-label-md text-label-md font-bold shadow-xs"
+                    : "bg-surface-subtle hover:bg-primary-container/40 text-accent-forest font-label-md text-label-md"
                 }`}
               >
-                <div className="flex items-center justify-between gap-1 w-full">
-                  <span className="text-xs font-extrabold truncate">{m.name}</span>
-                  <span
-                    className={`text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-md ${
-                      isActive
-                        ? "bg-emerald-600 text-white"
-                        : "bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
-                    }`}
-                  >
-                    {m.badge}
-                  </span>
-                </div>
-                <span className="text-[10px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-1 font-normal">
-                  {m.desc}
+                <span
+                  className={`w-5 h-5 rounded-full flex items-center justify-center font-bold text-label-sm shadow-2xs ${
+                    isFeatured
+                      ? "bg-primary-container text-accent-forest"
+                      : "bg-surface-card text-accent-forest"
+                  }`}
+                >
+                  {m.num}
+                </span>
+                <span className={`font-bold ${isFeatured ? "text-primary-fixed" : ""}`}>{m.name}</span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-label-sm font-extrabold ${
+                    isFeatured
+                      ? "bg-primary-container text-accent-forest"
+                      : "bg-primary-container text-accent-forest"
+                  }`}
+                >
+                  {m.badge}
                 </span>
               </button>
             );
           })}
         </div>
-      </div>
+
+        {/* Total Reward Potential Block */}
+        <div className="shrink-0 w-full xl:w-auto flex items-center justify-between xl:justify-end gap-3 px-3 py-1 bg-surface-subtle/70 rounded-full">
+          <span className="font-label-sm text-label-sm uppercase tracking-wider text-text-muted font-bold">
+            {bi("Total Rewards:", "Tổng phần thưởng:")}
+          </span>
+          <div className="flex items-center gap-1.5 font-headline-sm text-headline-sm font-extrabold text-accent-forest">
+            <span
+              className="material-symbols-outlined text-secondary text-[22px]"
+              style={{ fontVariationSettings: "'FILL' 1" }}
+            >
+              monetization_on
+            </span>
+            <span>{bi("+70 Coins", "+70 Xu")}</span>
+          </div>
+        </div>
+      </section>
 
       {/* ========================================================================= */}
-      {/* MODE SELECTION SCREEN (WHEN USER OPENS REVIEW HUB DIRECTLY) */}
+      {/* 3. SECTION 3: MAIN 6 GAME MODE GRID (WHEN SELECTING MODE) */}
       {/* ========================================================================= */}
-      {isSelectingMode && currentDeckCards.length > 0 && (
-        <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#121826] border border-slate-200/90 dark:border-slate-800 shadow-xl space-y-6 animate-in fade-in duration-200">
+      {isSelectingMode && (
+        <section className="space-y-6">
+          {/* Section Sub-Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
+            <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                  Sẵn sàng ôn tập
+                <span className="px-2.5 py-0.5 rounded-full bg-primary-container/80 text-accent-forest font-label-sm text-label-sm font-bold">
+                  {bi("Ready to Review", "Sẵn sàng ôn tập")}
                 </span>
-                <span className="text-xs text-slate-500 font-mono">
-                  Đang chọn: <strong className="text-slate-800 dark:text-slate-200">{currentDeckCards.length}</strong> từ
+                <span className="font-label-sm text-label-sm text-text-muted">
+                  {bi("Selected: ", "Đang chọn: ")}
+                  <strong className="text-accent-forest">
+                    {currentDeckCards.length} {bi("words", "từ")}
+                  </strong>{" "}
+                  {bi("(Full cycle)", "(Toàn bộ chu kỳ)")}
                 </span>
               </div>
-              <h2 className="text-2xl font-black font-display text-slate-900 dark:text-white mt-1">
-                Chọn chế độ game ôn tập
+              <h2 className="font-headline-lg text-headline-lg text-accent-forest font-bold tracking-tight">
+                {bi("Choose a Practice Game Mode", "Chọn chế độ game ôn tập")}
               </h2>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-                Nhấp vào chế độ bạn muốn chơi để vào ôn tập ngay lập tức.
+              <p className="font-body-sm text-body-sm text-text-muted">
+                {bi(
+                  "Click any mode to jump straight into practice, or press keys [1]-[6] on your keyboard.",
+                  "Nhấp vào chế độ bạn muốn chơi để vào ôn tập ngay lập tức hoặc bấm số phím tắt tương ứng trên bàn phím."
+                )}
+              </p>
+            </div>
+            <div className="hidden md:flex items-center gap-2 text-text-muted font-label-sm text-label-sm">
+              <span className="material-symbols-outlined text-[18px]">keyboard</span>
+              <span>{bi("Press [1] - [6] for quick launch", "Nhấn [1] - [6] kích hoạt trực tiếp")}</span>
+            </div>
+          </div>
+
+          {/* 6 Games Grid (3x2 Desktop, Bento Responsive) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {/* CARD 1: FLASHCARD PHẢN XẠ */}
+            <article
+              id="mode-1"
+              onClick={() => handleLaunchGame("flashcard", selectedDeckId)}
+              className="group bg-surface-card rounded-3xl p-space-lg flex flex-col justify-between shadow-xs hover:shadow-xl transition-all duration-300 relative overflow-hidden border border-hairline-border cursor-pointer"
+            >
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="w-10 h-10 rounded-2xl bg-surface-subtle flex items-center justify-center text-accent-forest group-hover:bg-primary-container transition-colors">
+                    <span className="material-symbols-outlined text-[24px]">view_carousel</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="px-3 py-1 rounded-full bg-primary-container text-accent-forest font-label-md text-label-md font-bold">
+                      {bi("+5 Coins", "+5 Xu")}
+                    </span>
+                    <span className="w-7 h-7 rounded-full bg-surface-subtle text-accent-forest font-label-md text-label-md flex items-center justify-center font-bold">
+                      1
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <h3 className="font-headline-md text-headline-md text-accent-forest font-bold group-hover:text-primary transition-colors">
+                    {bi("Reflex Flashcards", "Flashcard phản xạ")}
+                  </h3>
+                  <p className="font-body-sm text-body-sm text-text-muted leading-relaxed">
+                    {bi(
+                      "Flip two-sided cards and self-grade rapid recall using Leitner spaced repetition.",
+                      "Lật thẻ hai chiều và tự đánh giá khả năng ghi nhớ siêu tốc theo chu kỳ ngắt quãng Leitner."
+                    )}
+                  </p>
+                </div>
+
+                {/* Spaced Repetition Bar Mini Component */}
+                <div className="p-3.5 rounded-2xl bg-surface-subtle/70 space-y-2">
+                  <div className="flex justify-between items-center font-label-sm text-label-sm text-accent-forest font-bold">
+                    <span>{bi("Expected completion", "Độ hoàn thành dự kiến")}</span>
+                    <span className="text-primary">100%</span>
+                  </div>
+                  <div className="grid grid-cols-5 gap-1.5 h-2">
+                    <div className="rounded-full bg-primary-container" />
+                    <div className="rounded-full bg-primary-container" />
+                    <div className="rounded-full bg-primary-container" />
+                    <div className="rounded-full bg-primary-container" />
+                    <div className="rounded-full bg-primary-container" />
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-6 mt-4 flex items-center justify-between border-t border-hairline-border/60">
+                <span className="font-label-md text-label-md text-text-muted">
+                  {bi(`${currentDeckCards.length} review cards`, `${currentDeckCards.length} thẻ lặp lại`)}
+                </span>
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-surface-subtle group-hover:bg-primary-container text-accent-forest font-label-lg text-label-lg font-bold transition-all active:scale-95"
+                >
+                  <span>{bi("Start now", "Vào ôn tập ngay")}</span>
+                  <span className="material-symbols-outlined text-[18px] transition-transform group-hover:translate-x-1">
+                    arrow_forward
+                  </span>
+                </button>
+              </div>
+            </article>
+
+            {/* CARD 2: 4-CHOICE QUIZ */}
+            <article
+              id="mode-2"
+              onClick={() => handleLaunchGame("quiz", selectedDeckId)}
+              className="group bg-surface-card rounded-3xl p-space-lg flex flex-col justify-between shadow-xs hover:shadow-xl transition-all duration-300 relative overflow-hidden border border-hairline-border cursor-pointer"
+            >
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="w-10 h-10 rounded-2xl bg-surface-subtle flex items-center justify-center text-accent-forest group-hover:bg-primary-container transition-colors">
+                    <span className="material-symbols-outlined text-[24px]">checklist</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="px-3 py-1 rounded-full bg-primary-container text-accent-forest font-label-md text-label-md font-bold">
+                      {bi("+10 Coins", "+10 Xu")}
+                    </span>
+                    <span className="w-7 h-7 rounded-full bg-surface-subtle text-accent-forest font-label-md text-label-md flex items-center justify-center font-bold">
+                      2
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <h3 className="font-headline-md text-headline-md text-accent-forest font-bold group-hover:text-primary transition-colors">
+                    {bi("4-Choice Speed Quiz", "Trắc nghiệm 4 đáp án")}
+                  </h3>
+                  <p className="font-body-sm text-body-sm text-text-muted leading-relaxed">
+                    {bi(
+                      "Choose 1 of 4 meanings under time pressure to build instant semantic reflexes.",
+                      "Chọn nhanh 1 trong 4 nghĩa tiếng Việt chính xác dưới sức ép thời gian nhằm tạo phản xạ vô điều kiện."
+                    )}
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-surface-subtle/70 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="material-symbols-outlined text-secondary text-[20px]">timer</span>
+                    <span className="font-label-sm text-label-sm text-accent-forest font-bold">
+                      {bi("Max 5s per question", "Tối đa 5 giây cho mỗi câu")}
+                    </span>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-full bg-surface-card text-label-sm font-bold text-text-muted">
+                    {bi("4 choices", "4 câu hỏi")}
+                  </span>
+                </div>
+              </div>
+
+              <div className="pt-6 mt-4 flex items-center justify-between border-t border-hairline-border/60">
+                <span className="font-label-md text-label-md text-text-muted">
+                  {bi("Speed reflex", "Phản xạ tốc độ")}
+                </span>
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-surface-subtle group-hover:bg-primary-container text-accent-forest font-label-lg text-label-lg font-bold transition-all active:scale-95"
+                >
+                  <span>{bi("Start now", "Vào ôn tập ngay")}</span>
+                  <span className="material-symbols-outlined text-[18px] transition-transform group-hover:translate-x-1">
+                    arrow_forward
+                  </span>
+                </button>
+              </div>
+            </article>
+
+            {/* CARD 3: SPEED MATCHING */}
+            <article
+              id="mode-3"
+              onClick={() => handleLaunchGame("matching", selectedDeckId)}
+              className="group bg-surface-card rounded-3xl p-space-lg flex flex-col justify-between shadow-xs hover:shadow-xl transition-all duration-300 relative overflow-hidden border border-hairline-border cursor-pointer"
+            >
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="w-10 h-10 rounded-2xl bg-surface-subtle flex items-center justify-center text-accent-forest group-hover:bg-primary-container transition-colors">
+                    <span className="material-symbols-outlined text-[24px]">join_inner</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="px-3 py-1 rounded-full bg-primary-container text-accent-forest font-label-md text-label-md font-bold">
+                      {bi("+10 Coins", "+10 Xu")}
+                    </span>
+                    <span className="w-7 h-7 rounded-full bg-surface-subtle text-accent-forest font-label-md text-label-md flex items-center justify-center font-bold">
+                      3
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <h3 className="font-headline-md text-headline-md text-accent-forest font-bold group-hover:text-primary transition-colors">
+                    {bi("Speed Matching", "Nối từ nhanh")}
+                  </h3>
+                  <p className="font-body-sm text-body-sm text-text-muted leading-relaxed">
+                    {bi(
+                      "Pair English words with their matching definitions accurately to clear the board.",
+                      "Ghép các cặp từ tiếng Anh và nghĩa tiếng Việt tương ứng thật chuẩn xác để làm biến mất các khối từ."
+                    )}
+                  </p>
+                </div>
+
+                <div className="p-3 rounded-2xl bg-surface-subtle/70 flex items-center justify-between gap-2">
+                  <div className="px-3 py-1.5 rounded-xl bg-surface-card font-label-sm text-label-sm font-bold text-accent-forest shadow-2xs truncate">
+                    allocate
+                  </div>
+                  <span className="material-symbols-outlined text-primary text-[18px]">sync_alt</span>
+                  <div className="px-3 py-1.5 rounded-xl bg-primary-container font-label-sm text-label-sm font-bold text-accent-forest shadow-2xs truncate">
+                    {bi("distribute, assign", "phân bổ, cấp phát")}
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-6 mt-4 flex items-center justify-between border-t border-hairline-border/60">
+                <span className="font-label-md text-label-md text-text-muted">
+                  {bi("Match 7 pairs", "Ghép 7 cặp")}
+                </span>
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-surface-subtle group-hover:bg-primary-container text-accent-forest font-label-lg text-label-lg font-bold transition-all active:scale-95"
+                >
+                  <span>{bi("Start now", "Vào ôn tập ngay")}</span>
+                  <span className="material-symbols-outlined text-[18px] transition-transform group-hover:translate-x-1">
+                    arrow_forward
+                  </span>
+                </button>
+              </div>
+            </article>
+
+            {/* CARD 4: CONTEXT TYPING */}
+            <article
+              id="mode-4"
+              onClick={() => handleLaunchGame("typing", selectedDeckId)}
+              className="group bg-surface-card rounded-3xl p-space-lg flex flex-col justify-between shadow-xs hover:shadow-xl transition-all duration-300 relative overflow-hidden border border-hairline-border cursor-pointer"
+            >
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="w-10 h-10 rounded-2xl bg-surface-subtle flex items-center justify-center text-accent-forest group-hover:bg-primary-container transition-colors">
+                    <span className="material-symbols-outlined text-[24px]">keyboard</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="px-3 py-1 rounded-full bg-primary-container text-accent-forest font-label-md text-label-md font-bold">
+                      {bi("+10 Coins", "+10 Xu")}
+                    </span>
+                    <span className="w-7 h-7 rounded-full bg-surface-subtle text-accent-forest font-label-md text-label-md flex items-center justify-center font-bold">
+                      4
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <h3 className="font-headline-md text-headline-md text-accent-forest font-bold group-hover:text-primary transition-colors">
+                    {bi("Context Typing", "Gõ từ ngữ cảnh")}
+                  </h3>
+                  <p className="font-body-sm text-body-sm text-text-muted leading-relaxed">
+                    {bi(
+                      "Read the definition cue and type the exact vocabulary word using Active Recall.",
+                      "Đọc câu văn mẫu, gợi ý định nghĩa tiếng Việt và gõ lại chính xác từ vựng vào chỗ trống với tính năng Active Recall."
+                    )}
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-surface-subtle/70 space-y-2">
+                  <div className="flex items-center justify-between font-label-sm text-label-sm text-text-muted">
+                    <span>{bi("Quick hint:", "Gợi ý gõ nhanh:")}</span>
+                    <span className="px-2 py-0.5 rounded bg-surface-card font-mono text-[11px] font-bold text-accent-forest">
+                      {bi("Tab hint", "Tab gợi ý")}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 font-headline-sm text-headline-sm font-extrabold tracking-widest text-accent-forest">
+                    <span className="w-7 h-8 rounded-lg bg-surface-card flex items-center justify-center shadow-2xs">e</span>
+                    <span className="w-7 h-8 rounded-lg bg-surface-card flex items-center justify-center shadow-2xs">m</span>
+                    <span className="w-7 h-8 rounded-lg bg-surface-card flex items-center justify-center shadow-2xs">b</span>
+                    <span className="w-7 h-8 rounded-lg bg-primary-container/50 border-b-2 border-accent-forest flex items-center justify-center">_</span>
+                    <span className="w-7 h-8 rounded-lg bg-surface-card/50 flex items-center justify-center text-text-muted">_</span>
+                    <span className="w-7 h-8 rounded-lg bg-surface-card/50 flex items-center justify-center text-text-muted">_</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-6 mt-4 flex items-center justify-between border-t border-hairline-border/60">
+                <span className="font-label-md text-label-md text-text-muted">
+                  {bi("Keyboard input", "Gõ bàn phím")}
+                </span>
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-surface-subtle group-hover:bg-primary-container text-accent-forest font-label-lg text-label-lg font-bold transition-all active:scale-95"
+                >
+                  <span>{bi("Start now", "Vào ôn tập ngay")}</span>
+                  <span className="material-symbols-outlined text-[18px] transition-transform group-hover:translate-x-1">
+                    arrow_forward
+                  </span>
+                </button>
+              </div>
+            </article>
+
+            {/* CARD 5: LISTENING DICTATION */}
+            <article
+              id="mode-5"
+              onClick={() => handleLaunchGame("listening", selectedDeckId)}
+              className="group bg-surface-card rounded-3xl p-space-lg flex flex-col justify-between shadow-xs hover:shadow-xl transition-all duration-300 relative overflow-hidden border border-hairline-border cursor-pointer"
+            >
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="w-10 h-10 rounded-2xl bg-surface-subtle flex items-center justify-center text-accent-forest group-hover:bg-primary-container transition-colors">
+                    <span className="material-symbols-outlined text-[24px]">headphones</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="px-3 py-1 rounded-full bg-primary-container text-accent-forest font-label-md text-label-md font-bold">
+                      {bi("+15 Coins", "+15 Xu")}
+                    </span>
+                    <span className="w-7 h-7 rounded-full bg-surface-subtle text-accent-forest font-label-md text-label-md flex items-center justify-center font-bold">
+                      5
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <h3 className="font-headline-md text-headline-md text-accent-forest font-bold group-hover:text-primary transition-colors">
+                    {bi("Listening Dictation", "Nghe viết chính tả")}
+                  </h3>
+                  <p className="font-body-sm text-body-sm text-text-muted leading-relaxed">
+                    {bi(
+                      "Listen to native pronunciation and spell the word accurately to unlock the next audio.",
+                      "Nghe audio phát âm bản xứ chuẩn ngữ âm học, nhận diện ngữ điệu và gõ lại từ vựng để mở khóa audio tiếp theo."
+                    )}
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-surface-subtle/70 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <div className="w-7 h-7 rounded-full bg-accent-forest text-on-primary flex items-center justify-center">
+                      <span className="material-symbols-outlined text-[16px]">play_arrow</span>
+                    </div>
+                    <svg className="h-6 w-28 text-accent-forest" fill="currentColor" viewBox="0 0 100 24">
+                      <rect height="8" rx="1.5" width="3" x="0" y="8" />
+                      <rect height="16" rx="1.5" width="3" x="8" y="4" />
+                      <rect height="20" rx="1.5" width="3" x="16" y="2" />
+                      <rect height="12" rx="1.5" width="3" x="24" y="6" />
+                      <rect height="18" rx="1.5" width="3" x="32" y="3" />
+                      <rect height="6" rx="1.5" width="3" x="40" y="9" />
+                      <rect height="20" rx="1.5" width="3" x="48" y="2" />
+                      <rect height="14" rx="1.5" width="3" x="56" y="5" />
+                      <rect height="10" rx="1.5" width="3" x="64" y="7" />
+                      <rect height="22" rx="1.5" width="3" x="72" y="1" />
+                      <rect height="12" rx="1.5" width="3" x="80" y="6" />
+                      <rect height="8" rx="1.5" width="3" x="88" y="8" />
+                    </svg>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-full bg-surface-card font-label-sm text-label-sm font-bold text-accent-forest">
+                    1.0x
+                  </span>
+                </div>
+              </div>
+
+              <div className="pt-6 mt-4 flex items-center justify-between border-t border-hairline-border/60">
+                <span className="font-label-md text-label-md text-text-muted">
+                  {bi("UK/US Standard Audio", "Audio chuẩn UK/US")}
+                </span>
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-surface-subtle group-hover:bg-primary-container text-accent-forest font-label-lg text-label-lg font-bold transition-all active:scale-95"
+                >
+                  <span>{bi("Start now", "Vào ôn tập ngay")}</span>
+                  <span className="material-symbols-outlined text-[18px] transition-transform group-hover:translate-x-1">
+                    arrow_forward
+                  </span>
+                </button>
+              </div>
+            </article>
+
+            {/* CARD 6: MIXED CHALLENGE */}
+            <article
+              id="mode-6"
+              onClick={() => handleLaunchGame("mixed", selectedDeckId)}
+              className="group bg-accent-forest text-on-primary rounded-3xl p-space-lg flex flex-col justify-between shadow-xl relative overflow-hidden transition-all duration-300 hover:scale-[1.01] cursor-pointer"
+            >
+              <div className="absolute -top-12 -right-12 w-48 h-48 rounded-full bg-primary-container/20 blur-3xl pointer-events-none" />
+
+              <div className="space-y-4 relative z-10">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2.5 py-1 rounded-full bg-error text-on-error font-label-sm text-label-sm font-extrabold uppercase tracking-wide flex items-center gap-1 shadow-xs">
+                      <span className="material-symbols-outlined text-[14px]">local_fire_department</span>
+                      HOT
+                    </span>
+                    <span className="px-3 py-1 rounded-full bg-accent-electric text-accent-forest font-label-md text-label-md font-extrabold">
+                      {bi("+20 Coins", "+20 Xu")}
+                    </span>
+                  </div>
+                  <span className="w-7 h-7 rounded-full bg-white/20 text-on-primary font-label-md text-label-md flex items-center justify-center font-bold">
+                    6
+                  </span>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-headline-md text-headline-md text-on-primary font-extrabold tracking-tight">
+                      {bi("Mixed Challenge", "Thử thách xen kẽ")}
+                    </h3>
+                    <span className="material-symbols-outlined text-primary-container text-[22px]">bolt</span>
+                  </div>
+                  <p className="font-body-sm text-body-sm text-surface-variant leading-relaxed">
+                    {bi(
+                      "Train reflexes across all 5 challenge formats randomized for maximum long-term recall!",
+                      "Luyện phản xạ kết hợp xen kẽ cả 5 hình thức thử thách đỉnh cao. Phương pháp ghi nhớ sâu nhất theo chuẩn thần kinh học!"
+                    )}
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-white/10 backdrop-blur-md space-y-2">
+                  <div className="flex items-center justify-between text-label-sm">
+                    <span className="text-primary-container font-bold flex items-center gap-1">
+                      <span className="material-symbols-outlined text-[16px]">stars</span>
+                      {bi("Double Experience (2x XP)", "Nhân đôi kinh nghiệm (2x XP)")}
+                    </span>
+                    <span className="font-extrabold text-on-primary">+50 XP</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-[11px] text-surface-variant font-medium">
+                    <span className="w-1.5 h-1.5 rounded-full bg-accent-electric" />
+                    {bi("Maximum hippocampal memory activation", "Tối đa kích hoạt tế bào thần kinh hồi hải mã")}
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-6 mt-4 flex items-center justify-between relative z-10 border-t border-white/15">
+                <span className="font-label-md text-label-md text-primary-container font-semibold">
+                  {bi(`All ${currentDeckCards.length} words`, `Tất cả ${currentDeckCards.length} từ`)}
+                </span>
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-primary-container hover:bg-accent-electric text-accent-forest font-label-lg text-label-lg font-extrabold shadow-lg transition-all active:scale-95"
+                >
+                  <span>{bi("Break Through", "Bứt phá ngay")}</span>
+                  <span className="material-symbols-outlined text-[20px]">bolt</span>
+                </button>
+              </div>
+            </article>
+          </div>
+        </section>
+      )}
+
+      {/* ========================================================================= */}
+      {/* 4. SECTION 4: FOOTER UTILITY & SHORTCUT BAR (WHEN IN SELECTING MODE) */}
+      {/* ========================================================================= */}
+      {isSelectingMode && (
+        <section className="bg-surface-card rounded-3xl p-5 md:p-6 shadow-xs border border-hairline-border flex flex-col md:flex-row items-center justify-between gap-5">
+          {/* Tip Box */}
+          <div className="flex items-center gap-3.5 w-full md:w-auto">
+            <div className="w-11 h-11 rounded-2xl bg-surface-subtle flex items-center justify-center text-accent-forest shrink-0">
+              <span className="material-symbols-outlined text-[24px]">keyboard_alt</span>
+            </div>
+            <div className="space-y-0.5">
+              <p className="font-label-lg text-label-lg text-accent-forest font-bold">
+                {bi("High-Velocity Tip", "Mẹo tốc độ cao")}
+              </p>
+              <p className="font-body-sm text-body-sm text-text-muted">
+                {bi("Press number keys ", "Nhấn phím số ")}
+                <strong className="text-accent-forest bg-surface-subtle px-1.5 py-0.5 rounded font-mono">[1]</strong>{" "}
+                {bi("to", "đến")}{" "}
+                <strong className="text-accent-forest bg-surface-subtle px-1.5 py-0.5 rounded font-mono">[6]</strong>{" "}
+                {bi("on your keyboard to launch any mode instantly without a mouse.", "trên bàn phím để kích hoạt nhanh chế độ chơi tương ứng mà không cần dùng chuột.")}
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {CORE_GAME_MODES.map((m, idx) => (
-              <button
-                key={m.id}
-                onClick={() => handleLaunchGame(m.id, selectedDeckId)}
-                className="group p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-[#161F30] hover:bg-white dark:hover:bg-slate-800 hover:border-emerald-500/80 dark:hover:border-emerald-500/80 transition-all duration-200 text-left flex flex-col justify-between shadow-2xs hover:shadow-md hover:-translate-y-0.5 cursor-pointer relative"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-extrabold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
-                      {m.name}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                        {m.badge}
-                      </span>
-                      <KeyboardBadge shortcut={String(idx + 1)} className="opacity-70 group-hover:opacity-100" />
-                    </div>
-                  </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                    {m.desc}
-                  </p>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-slate-200/60 dark:border-slate-800/80 flex items-center justify-between text-xs font-bold text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
-                  <span>Vào ôn tập ngay</span>
-                  <Play className="h-3.5 w-3.5 fill-current group-hover:translate-x-1 transition-transform" />
-                </div>
-              </button>
-            ))}
+          {/* Daily Progress Widget */}
+          <div className="flex items-center gap-4 w-full md:w-auto justify-between md:justify-end shrink-0 pt-3 md:pt-0 border-t md:border-t-0 border-surface-subtle">
+            <div className="text-left md:text-right space-y-0.5">
+              <div className="font-label-sm text-label-sm text-text-muted">
+                {bi("Today's Review Goal", "Mục tiêu ôn tập hôm nay")}
+              </div>
+              <div className="font-label-lg text-label-lg text-accent-forest font-extrabold">
+                {bi("0 / 6 modes completed", "Đã xong 0 / 6 chế độ")}
+              </div>
+            </div>
+            <div className="px-4 py-2 rounded-2xl bg-primary-container/70 text-accent-forest font-label-md text-label-md font-bold flex items-center gap-1.5 shadow-2xs">
+              <span className="material-symbols-outlined text-[18px]">workspace_premium</span>
+              <span>{bi("Goal: +60 Coins", "Mục tiêu: +60 Xu")}</span>
+            </div>
           </div>
-
-          <div className="text-center text-xs text-slate-400 font-mono pt-1">
-            Mẹo: Nhấn phím <strong className="text-slate-600 dark:text-slate-300">[1]</strong> đến{" "}
-            <strong className="text-slate-600 dark:text-slate-300">[6]</strong> trên bàn phím để chọn nhanh
-          </div>
-        </div>
+        </section>
       )}
 
       {/* ========================================================================= */}
-      {/* EMPTY DECK STATE (IF SELECTED DECK HAS 0 CARDS) */}
-      {/* ========================================================================= */}
-      {currentDeckCards.length === 0 && (
-        <div className="p-8 rounded-3xl bg-white dark:bg-[#121826] border border-slate-200 dark:border-slate-800 text-center space-y-4 shadow-sm">
-          <div className="h-14 w-14 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 flex items-center justify-center">
-            <AlertCircle className="h-7 w-7" />
-          </div>
-          <div>
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-              Bộ từ này chưa có từ vựng nào
-            </h3>
-            <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-              Vui lòng chuyển sang bộ từ khác hoặc nạp thêm thẻ từ vựng vào bộ để trải nghiệm các chế độ minigame phản xạ.
-            </p>
-          </div>
-          <div className="flex justify-center gap-3 pt-2">
-            <button
-              onClick={() => handleLaunchGame(activeMode, "all")}
-              className="btn-tactile-primary py-2 px-4 text-xs"
-            >
-              Chọn "Tất cả bộ từ"
-            </button>
-            <Link href="/decks">
-              <button className="btn-tactile-secondary py-2 px-4 text-xs">
-                Đến Kho từ vựng
-              </button>
-            </Link>
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================================= */}
-      {/* ACTIVE GAME PLAY AREA */}
+      {/* 5. ACTIVE GAME PLAY HUD & MINIGAME STAGE */}
       {/* ========================================================================= */}
       {currentDeckCards.length > 0 && !isSelectingMode && session && !session.isFinished && (
-        <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#121826] border border-slate-200/90 dark:border-slate-800 shadow-xl space-y-6 relative overflow-hidden">
-          {/* Status HUD Bar */}
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
+        <div className="bg-surface-card rounded-[28px] p-6 sm:p-10 border border-hairline-border shadow-xl space-y-8 relative overflow-hidden">
+          {/* Top Stage HUD Bar */}
+          <div className="flex items-center justify-between flex-wrap gap-4 border-b border-hairline-border pb-5">
             <div className="flex items-center gap-3">
-              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                {CORE_GAME_MODES.find((m) => m.id === session.mode)?.name}
+              <span className="px-3 py-1 rounded-full bg-surface-subtle text-accent-forest font-label-sm text-label-sm font-bold uppercase">
+                {localizedModes.find((m) => m.id === session.mode)?.name}
               </span>
-              <span className="text-xs font-mono font-bold text-slate-800 dark:text-slate-200">
-                Câu <strong className="text-emerald-600">{session.currentIndex + 1}</strong> /{" "}
+              <span className="font-mono text-body-sm font-bold text-accent-forest">
+                {bi("Question", "Câu")} <strong className="text-primary">{session.currentIndex + 1}</strong> /{" "}
                 {session.questions.length}
               </span>
               <button
                 onClick={() => setIsSelectingMode(true)}
-                className="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors"
-                title="Đổi sang chế độ khác"
+                className="px-3 py-1 rounded-full text-label-sm font-bold bg-surface-canvas hover:bg-surface-subtle text-text-muted hover:text-accent-forest border border-hairline-border transition-colors cursor-pointer"
               >
-                Đổi chế độ
+                {bi("Change Mode", "Đổi chế độ")}
               </button>
             </div>
 
             <div className="flex items-center gap-3">
-              {/* 30s Countdown Clock for Quiz & Matching */}
+              {/* 30s Countdown Clock */}
               {(session.mode === "quiz" || session.mode === "matching") && (
                 <div
-                  className={`flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-mono font-bold border transition-colors ${
+                  className={`flex items-center gap-1.5 px-3.5 py-1 rounded-full font-mono text-label-md font-bold border transition-colors ${
                     session.timeRemaining <= 5
-                      ? "bg-rose-50 text-rose-600 border-rose-300 animate-pulse"
-                      : "bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700"
+                      ? "bg-error-container text-error border-error animate-pulse"
+                      : "bg-surface-subtle text-accent-forest border-hairline-border"
                   }`}
                 >
-                  <Clock className="h-3.5 w-3.5" />
-                  <span className="tabular-nums">{session.timeRemaining}s</span>
+                  <span className="material-symbols-outlined text-[16px]">schedule</span>
+                  <span>{session.timeRemaining}s</span>
                 </div>
               )}
 
@@ -660,51 +1190,47 @@ function GamesHubContent() {
               {session.mode === "matching" && (
                 <div className="flex items-center gap-1">
                   {Array.from({ length: 5 }).map((_, i) => (
-                    <Heart
+                    <span
                       key={i}
-                      className={`h-4 w-4 ${
-                        i < session.lives
-                          ? "text-rose-500 fill-current"
-                          : "text-slate-300 dark:text-slate-700"
+                      className={`material-symbols-outlined text-[18px] ${
+                        i < session.lives ? "text-error fill-1" : "text-outline-variant"
                       }`}
-                    />
+                    >
+                      favorite
+                    </span>
                   ))}
                 </div>
               )}
 
               {/* Coins Earned Counter */}
-              <div className="flex items-center gap-1 px-3 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-300/80 text-amber-800 dark:text-amber-200 font-mono text-xs font-bold shadow-2xs">
-                <Coins className="h-3.5 w-3.5 text-amber-500" />
-                <span className="tabular-nums">+{session.sessionCoins} Xu</span>
+              <div className="flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-secondary-container/60 text-on-secondary-container font-label-md text-label-md font-bold">
+                <span className="material-symbols-outlined text-secondary text-[16px]">monetization_on</span>
+                <span>+{session.sessionCoins} {bi("Coins", "Xu")}</span>
               </div>
             </div>
           </div>
 
-          {/* ===================================================================== */}
-          {/* 1. CHẾ ĐỘ FLASHCARD PHẢN XẠ */}
-          {/* ===================================================================== */}
+          {/* 1. FLASHCARD MODE STAGE */}
           {session.mode === "flashcard" && currentCard && (
             <div className="space-y-6 text-center max-w-xl mx-auto">
               <div
                 onClick={() => setIsFlashcardFlipped((prev) => !prev)}
-                className="cursor-pointer p-8 sm:p-10 rounded-3xl bg-slate-50 dark:bg-slate-900 border-2 border-slate-200/90 dark:border-slate-800 hover:border-emerald-500 transition-all shadow-sm flex flex-col justify-between min-h-[360px] sm:min-h-[380px] group relative select-none"
+                className="cursor-pointer p-8 sm:p-12 rounded-[28px] bg-surface-canvas border-2 border-hairline-border hover:border-primary-container transition-all shadow-sm flex flex-col justify-between min-h-[360px] group relative select-none"
               >
-                {/* Top Badge */}
-                <div className="flex items-center justify-between w-full">
-                  <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-600">
-                    {isFlashcardFlipped ? "Mặt sau • Nghĩa & Ví dụ" : "Mặt trước • Từ vựng"}
-                  </div>
+                <div className="text-label-sm font-bold uppercase tracking-wider text-primary">
+                  {isFlashcardFlipped
+                    ? bi("Back • Definition & Context Example", "Mặt sau • Nghĩa & Ví dụ ngữ cảnh")
+                    : bi("Front • English Vocabulary", "Mặt trước • Từ vựng tiếng Anh")}
                 </div>
 
-                {/* Center Content */}
                 <div className="my-auto py-4">
                   {!isFlashcardFlipped ? (
                     <div className="space-y-3">
-                      <h2 className="text-4xl sm:text-5xl font-black font-display text-slate-900 dark:text-white tracking-tight">
+                      <h2 className="font-display-xl text-headline-lg sm:text-display-xl text-accent-forest font-extrabold tracking-tight">
                         {currentCard.word}
                       </h2>
                       <div className="flex items-center justify-center gap-2">
-                        <span className="text-sm font-mono text-emerald-600 font-semibold">
+                        <span className="font-mono text-body-md text-primary font-semibold">
                           {currentCard.phoneticIpa}
                         </span>
                         <button
@@ -712,130 +1238,135 @@ function GamesHubContent() {
                             e.stopPropagation();
                             soundFX.speak(currentCard.word, "en-US");
                           }}
-                          className="h-8 w-8 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 flex items-center justify-center transition-colors shadow-2xs"
-                          title="Nghe phát âm"
+                          className="w-8 h-8 rounded-full bg-surface-card hover:bg-primary-container text-accent-forest flex items-center justify-center transition-colors shadow-xs"
+                          title={bi("Pronounce", "Phát âm")}
                         >
-                          <Volume2 className="h-4 w-4" />
+                          <span className="material-symbols-outlined text-[18px]">volume_up</span>
                         </button>
                       </div>
                     </div>
                   ) : (
                     <div className="space-y-4 animate-in fade-in">
-                      <h3 className="text-2xl sm:text-3xl font-black font-display text-emerald-700 dark:text-emerald-300">
+                      {currentCard.imageUrl && (
+                        <div className="flex justify-center">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={currentCard.imageUrl}
+                            alt={currentCard.word}
+                            className="max-h-36 max-w-full rounded-2xl object-contain border border-hairline-border shadow-xs bg-surface-card"
+                          />
+                        </div>
+                      )}
+                      <h3 className="font-headline-lg text-headline-lg text-accent-forest font-bold">
                         {currentCard.meaning}
                       </h3>
                       {currentCard.exampleEn && (
-                        <div className="space-y-1.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300 pt-3 border-t border-slate-200/60 dark:border-slate-800 max-w-md mx-auto">
+                        <div className="space-y-1 text-body-sm text-text-muted pt-3 border-t border-hairline-border max-w-md mx-auto">
                           <p className="italic font-medium">"{currentCard.exampleEn}"</p>
-                          {currentCard.exampleVi && (
-                            <p className="text-slate-400">• {currentCard.exampleVi}</p>
-                          )}
+                          {currentCard.exampleVi && <p className="text-primary">• {currentCard.exampleVi}</p>}
                         </div>
                       )}
                     </div>
                   )}
                 </div>
+
+                <div className="text-label-sm text-text-muted">
+                  {bi("Press ", "Nhấn ")}
+                  <kbd className="px-1.5 py-0.5 rounded bg-surface-subtle font-mono text-accent-forest font-bold">
+                    Space
+                  </kbd>
+                  {bi(" or click to flip card", " hoặc nhấp chuột để lật thẻ")}
+                </div>
               </div>
 
-              {/* Action Buttons: Strict Progressive Disclosure */}
               {!isFlashcardFlipped ? (
-                <div className="flex items-center justify-center animate-in fade-in duration-150">
-                  <button
-                    onClick={() => setIsFlashcardFlipped(true)}
-                    className="btn-tactile-secondary py-3.5 px-8 text-xs sm:text-sm font-bold inline-flex items-center gap-2 hover:border-emerald-500 shadow-xs"
-                  >
-                    <RotateCw className="h-4 w-4 text-emerald-600" />
-                    <span>Lật xem nghĩa</span>
-                    <KeyboardBadge shortcut="Space" className="ml-1" />
-                  </button>
-                </div>
+                <button
+                  onClick={() => setIsFlashcardFlipped(true)}
+                  className="px-8 py-3.5 rounded-full bg-accent-forest hover:bg-primary-container text-on-primary hover:text-accent-forest font-label-lg text-label-lg font-bold inline-flex items-center gap-2 transition-all shadow-md active:scale-98"
+                >
+                  <span className="material-symbols-outlined text-[20px]">sync</span>
+                  <span>{bi("Flip to Reveal", "Lật xem nghĩa")}</span>
+                </button>
               ) : (
-                <div className="grid grid-cols-2 gap-3 max-w-md mx-auto animate-in fade-in slide-in-from-bottom-2 duration-200">
+                <div className="grid grid-cols-2 gap-4 max-w-md mx-auto">
                   <button
                     onClick={() => answerQuestion(false)}
-                    className="btn-tactile-secondary py-3.5 px-5 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 text-rose-600 border-rose-200 hover:bg-rose-50 dark:border-rose-800 dark:hover:bg-rose-950/30"
+                    className="py-3.5 px-5 rounded-full bg-surface-card border-2 border-error/30 text-error hover:bg-error-container font-label-lg text-label-lg font-bold flex items-center justify-center gap-2 transition-all shadow-xs"
                   >
-                    <X className="h-4 w-4" />
-                    <span>Chưa thuộc</span>
-                    <KeyboardBadge shortcut="1" className="ml-1" />
+                    <span className="material-symbols-outlined text-[20px]">close</span>
+                    <span>{bi("Still Learning [1]", "Chưa thuộc [1]")}</span>
                   </button>
-
                   <button
                     onClick={() => answerQuestion(true)}
-                    className="btn-tactile-primary py-3.5 px-6 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2"
+                    className="py-3.5 px-6 rounded-full bg-accent-forest hover:bg-primary-container text-on-primary hover:text-accent-forest font-label-lg text-label-lg font-bold flex items-center justify-center gap-2 transition-all shadow-md"
                   >
-                    <Check className="h-4 w-4" />
-                    <span>Đã nhớ (+5 Xu)</span>
-                    <KeyboardBadge shortcut="2" className="bg-emerald-900/60 text-emerald-100 border-emerald-500/60 ml-1" />
+                    <span className="material-symbols-outlined text-[20px]">check</span>
+                    <span>{bi("Got It (+5 Coins) [2]", "Đã nhớ (+5 Xu) [2]")}</span>
                   </button>
                 </div>
               )}
             </div>
           )}
 
-          {/* ===================================================================== */}
-          {/* 2. CHẾ ĐỘ TRẮC NGHIỆM 4 ĐÁP ÁN (QUIZ) */}
-          {/* ===================================================================== */}
+          {/* 2. QUIZ MODE STAGE */}
           {session.mode === "quiz" && currentCard && (
             <div className="space-y-6 text-center max-w-2xl mx-auto">
-              <div className="p-6 rounded-3xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 space-y-1">
-                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
-                  Penalty Shootout • Chọn 1 trong 4 đáp án đúng
+              <div className="p-6 rounded-[24px] bg-surface-canvas border border-hairline-border space-y-1">
+                <span className="font-label-sm text-label-sm font-bold uppercase tracking-wider text-primary">
+                  {bi("Choose 1 of 4 correct answers", "Chọn 1 trong 4 đáp án đúng")}
                 </span>
-                <h2 className="text-4xl font-black font-display text-slate-900 dark:text-white tracking-tight">
+                <h2 className="font-display-lg text-headline-lg sm:text-display-lg text-accent-forest font-extrabold tracking-tight">
                   {currentCard.word}
                 </h2>
                 <div className="flex items-center justify-center gap-2">
-                  <span className="text-xs font-mono text-emerald-600 font-semibold">
+                  <span className="font-mono text-body-sm text-primary font-semibold">
                     {currentCard.phoneticIpa}
                   </span>
                   <button
                     onClick={() => soundFX.speak(currentCard.word, "en-US")}
-                    className="h-6 w-6 rounded-lg text-slate-400 hover:text-emerald-600 flex items-center justify-center"
-                    title="Nghe phát âm"
+                    className="w-7 h-7 rounded-full bg-surface-card hover:bg-primary-container text-accent-forest flex items-center justify-center transition-colors"
                   >
-                    <Volume2 className="h-3.5 w-3.5" />
+                    <span className="material-symbols-outlined text-[16px]">volume_up</span>
                   </button>
                 </div>
-                {currentCard.exampleEn && (
-                  <p className="text-xs text-slate-500 dark:text-slate-400 italic pt-1">
-                    "{currentCard.exampleEn}"
-                  </p>
-                )}
               </div>
 
-              {/* 4 Đáp án trắc nghiệm gắn phím tắt 1..4 */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 {quizOptions.map((opt, idx) => (
                   <button
                     key={`${opt.id}_${idx}`}
                     onClick={() => answerQuestion(opt.id === currentCard.id)}
-                    className="p-4 rounded-2xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-[#161F30] hover:border-emerald-500 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30 transition-all text-left flex items-center justify-between group active:scale-98 shadow-xs"
+                    className="p-4 rounded-2xl border-2 border-hairline-border bg-surface-card hover:border-primary-container hover:bg-surface-container-low transition-all text-left flex items-center justify-between group active:scale-[0.99] shadow-xs cursor-pointer"
                   >
-                    <span className="font-bold text-xs sm:text-sm text-slate-800 dark:text-slate-200 group-hover:text-emerald-700 dark:group-hover:text-emerald-300">
+                    <span className="font-body-md text-body-md font-semibold text-accent-forest group-hover:text-primary">
                       {opt.meaning}
                     </span>
-                    <KeyboardBadge shortcut={String(idx + 1)} className="ml-2 flex-shrink-0" />
+                    <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-surface-subtle text-text-muted ml-2">
+                      [{idx + 1}]
+                    </span>
                   </button>
                 ))}
               </div>
             </div>
           )}
 
-          {/* ===================================================================== */}
-          {/* 3. CHẾ ĐỘ NỐI TỪ NHANH (MATCHING) */}
-          {/* ===================================================================== */}
+          {/* 3. MATCHING MODE STAGE */}
           {session.mode === "matching" && (
             <div className="space-y-4 max-w-3xl mx-auto">
-              <div className="text-xs text-center text-slate-500 dark:text-slate-400">
-                Ghép từ tiếng Anh ở cột trái với nghĩa tiếng Việt ở cột phải. Bạn có 5 Trái tim mạng sống.
+              <div className="font-body-sm text-body-sm text-center text-text-muted">
+                {bi(
+                  "Match each English word on the left with its meaning on the right. Each mistake costs 1 Heart.",
+                  "Ghép từ tiếng Anh ở cột trái với nghĩa tiếng Việt ở cột phải. Mỗi lần ghép sai bạn sẽ mất 1 Trái tim."
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-4 sm:gap-6">
-                {/* Cột từ tiếng Anh */}
                 <div className="space-y-2.5">
-                  <div className="text-[11px] font-bold text-slate-400 uppercase text-center pb-1">
-                    Tiếng Anh ({matchingTerms.terms.length - matchedIds.length} cặp còn lại)
+                  <div className="font-label-sm text-label-sm font-bold text-text-muted uppercase text-center pb-1">
+                    {bi(
+                      `English (${matchingTerms.terms.length - matchedIds.length} pairs left)`,
+                      `Tiếng Anh (${matchingTerms.terms.length - matchedIds.length} cặp còn lại)`
+                    )}
                   </div>
                   {matchingTerms.terms.map((item) => {
                     const isMatched = matchedIds.includes(item.id);
@@ -846,10 +1377,10 @@ function GamesHubContent() {
                       <button
                         key={item.id}
                         onClick={() => handleMatchSelect("en", item.id)}
-                        className={`w-full p-3.5 rounded-2xl border text-xs sm:text-sm font-bold text-left transition-all ${
+                        className={`w-full p-4 rounded-2xl border-2 font-label-lg text-label-lg font-bold text-left transition-all ${
                           isSelected
-                            ? "bg-emerald-600 text-white border-b-4 border-emerald-800 shadow-md"
-                            : "bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:bg-slate-100 text-slate-800 dark:text-slate-200 shadow-xs"
+                            ? "bg-accent-forest text-on-primary border-accent-forest shadow-md"
+                            : "bg-surface-canvas border-hairline-border hover:bg-surface-subtle text-accent-forest shadow-xs"
                         }`}
                       >
                         {item.word}
@@ -858,10 +1389,9 @@ function GamesHubContent() {
                   })}
                 </div>
 
-                {/* Cột nghĩa tiếng Việt */}
                 <div className="space-y-2.5">
-                  <div className="text-[11px] font-bold text-slate-400 uppercase text-center pb-1">
-                    Nghĩa Tiếng Việt
+                  <div className="font-label-sm text-label-sm font-bold text-text-muted uppercase text-center pb-1">
+                    {bi("Meaning", "Nghĩa Tiếng Việt")}
                   </div>
                   {matchingTerms.meanings.map((item) => {
                     const isMatched = matchedIds.includes(item.id);
@@ -872,10 +1402,10 @@ function GamesHubContent() {
                       <button
                         key={item.id}
                         onClick={() => handleMatchSelect("vi", item.id)}
-                        className={`w-full p-3.5 rounded-2xl border text-xs sm:text-sm font-semibold text-left transition-all ${
+                        className={`w-full p-4 rounded-2xl border-2 font-body-md text-body-md font-semibold text-left transition-all ${
                           isSelected
-                            ? "bg-emerald-600 text-white border-b-4 border-emerald-800 shadow-md"
-                            : "bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:bg-slate-100 text-slate-800 dark:text-slate-200 shadow-xs"
+                            ? "bg-accent-forest text-on-primary border-accent-forest shadow-md"
+                            : "bg-surface-canvas border-hairline-border hover:bg-surface-subtle text-accent-forest shadow-xs"
                         }`}
                       >
                         {item.meaning}
@@ -887,52 +1417,50 @@ function GamesHubContent() {
             </div>
           )}
 
-          {/* ===================================================================== */}
-          {/* 4 & 5. CHẾ ĐỘ GÕ TỪ (TYPING) & NGHE VIẾT (LISTENING) */}
-          {/* ===================================================================== */}
+          {/* 4 & 5. TYPING & LISTENING STAGE */}
           {(session.mode === "typing" || session.mode === "listening") && currentCard && (
             <div className="space-y-6 text-center max-w-lg mx-auto">
-              <div className="p-6 rounded-3xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 space-y-3">
+              <div className="p-6 rounded-[24px] bg-surface-canvas border border-hairline-border space-y-3">
                 {session.mode === "listening" ? (
                   <div className="py-2 space-y-3">
                     <div className="flex items-center justify-center gap-2">
                       <button
                         onClick={() => soundFX.speak(currentCard.word, "en-US", audioSpeed)}
-                        className="btn-tactile-primary py-3 px-6 text-xs inline-flex items-center gap-2"
+                        className="px-6 py-3 rounded-full bg-accent-forest hover:bg-primary-container text-on-primary hover:text-accent-forest font-label-md text-label-md font-bold inline-flex items-center gap-2 shadow-xs transition-colors"
                       >
-                        <Volume2 className="h-5 w-5" />
-                        <span>Phát âm ({audioSpeed}x)</span>
+                        <span className="material-symbols-outlined text-[20px]">volume_up</span>
+                        <span>{bi(`Play Audio (${audioSpeed}x)`, `Phát âm (${audioSpeed}x)`)}</span>
                       </button>
-
-                      {/* Speed Toggle */}
                       <button
                         onClick={() => setAudioSpeed((s) => (s === 1.0 ? 0.8 : 1.0))}
-                        className="btn-tactile-secondary py-3 px-3.5 text-xs inline-flex items-center gap-1 font-mono"
-                        title="Đổi tốc độ đọc audio"
+                        className="px-4 py-3 rounded-full bg-surface-card border border-hairline-border font-mono text-label-md font-bold text-accent-forest hover:bg-surface-subtle"
+                        title={bi("Toggle playback speed", "Đổi tốc độ đọc audio")}
                       >
-                        <Snail className="h-4 w-4 text-amber-500" />
-                        <span>{audioSpeed}x</span>
+                        {audioSpeed}x
                       </button>
                     </div>
-
-                    <span className="text-xs text-slate-500 block">
-                      Nghe kỹ phát âm bản ngữ và gõ lại chính xác từ vựng vào ô bên dưới
+                    <span className="font-body-sm text-body-sm text-text-muted block">
+                      {bi(
+                        "Listen to the native pronunciation and type the exact word below",
+                        "Nghe audio phát âm bản xứ và gõ lại chính xác từ vựng vào ô bên dưới"
+                      )}
                     </span>
                   </div>
                 ) : (
                   <div>
-                    <span className="text-xs font-semibold text-slate-400">Nghĩa tiếng Việt:</span>
-                    <h3 className="text-2xl font-black font-display text-emerald-700 dark:text-emerald-300 mt-1">
+                    <span className="font-label-sm text-label-sm font-semibold text-text-muted">
+                      {bi("Meaning:", "Nghĩa tiếng Việt:")}
+                    </span>
+                    <h3 className="font-headline-lg text-headline-lg text-accent-forest font-extrabold mt-1">
                       {currentCard.meaning}
                     </h3>
                     {currentCard.exampleVi && (
-                      <p className="text-xs text-slate-500 italic mt-1.5">"{currentCard.exampleVi}"</p>
+                      <p className="font-body-sm text-body-sm text-text-muted italic mt-1.5">"{currentCard.exampleVi}"</p>
                     )}
                   </div>
                 )}
               </div>
 
-              {/* Ô gõ từ vựng với tự động normalize */}
               <form onSubmit={handleTypingSubmit} className="space-y-4">
                 <input
                   type="text"
@@ -940,8 +1468,8 @@ function GamesHubContent() {
                   required
                   value={typedInput}
                   onChange={(e) => setTypedInput(e.target.value)}
-                  placeholder="Gõ từ tiếng Anh vào đây..."
-                  className="w-full h-14 px-4 text-center rounded-2xl bg-white dark:bg-[#151D2C] border-2 border-emerald-500 text-xl font-bold tracking-wide focus:outline-none focus:ring-4 focus:ring-emerald-500/20 text-slate-900 dark:text-white"
+                  placeholder={bi("Type the English word here...", "Gõ từ tiếng Anh vào đây...")}
+                  className="w-full h-14 px-6 text-center rounded-full bg-surface-canvas border-2 border-hairline-border text-xl font-bold tracking-wide focus:bg-surface-card focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-primary-container text-accent-forest"
                 />
 
                 <div className="flex items-center justify-between">
@@ -949,61 +1477,66 @@ function GamesHubContent() {
                     type="button"
                     onClick={() => useHint()}
                     disabled={currentCard.srsLevel >= 3}
-                    className="text-xs font-bold text-amber-700 dark:text-amber-400 inline-flex items-center gap-1.5 hover:underline disabled:opacity-40"
+                    className="font-label-md text-label-md font-bold text-secondary inline-flex items-center gap-1.5 hover:underline disabled:opacity-40"
                   >
-                    <Lightbulb className="h-4 w-4" />
+                    <span className="material-symbols-outlined text-[18px]">lightbulb</span>
                     <span>
                       {currentCard.srsLevel >= 3
-                        ? "Khóa gợi ý (Lv.3+)"
-                        : `Gợi ý chữ cái (${currentCard.word.substring(0, session.hintsUsed + 1)}...)`}
+                        ? bi("Hints locked (Lv.3+)", "Khóa gợi ý (Lv.3+)")
+                        : bi(
+                            `Letter hint (${currentCard.word.substring(0, session.hintsUsed + 1)}...)`,
+                            `Gợi ý ký tự (${currentCard.word.substring(0, session.hintsUsed + 1)}...)`
+                          )}
                     </span>
                   </button>
 
                   <button
                     type="submit"
-                    className="btn-tactile-primary py-2.5 px-6 text-xs inline-flex items-center gap-1.5"
+                    className="px-6 py-2.5 rounded-full bg-accent-forest hover:bg-primary-container text-on-primary hover:text-accent-forest font-label-md text-label-md font-bold inline-flex items-center gap-1.5 transition-colors shadow-xs"
                   >
-                    <span>Kiểm tra</span>
-                    <KeyboardBadge shortcut="Enter" className="bg-emerald-900/60 text-emerald-100 border-emerald-500/60 ml-1" />
+                    <span>{bi("Check", "Kiểm tra")}</span>
+                    <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
                   </button>
                 </div>
               </form>
             </div>
           )}
 
-          {/* ===================================================================== */}
-          {/* 6. CHẾ ĐỘ THỬ THÁCH XEN KẼ (MIXED INTERLEAVING GAUNTLET) */}
-          {/* ===================================================================== */}
+          {/* 6. MIXED MODE STAGE */}
           {session.mode === "mixed" && currentCard && (
             <div className="space-y-6 text-center max-w-xl mx-auto">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-fuchsia-50 dark:bg-fuchsia-950/40 text-fuchsia-800 dark:text-fuchsia-200 border border-fuchsia-300">
-                <Zap className="h-3.5 w-3.5 text-fuchsia-600" />
+              <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full font-label-sm text-label-sm font-bold bg-secondary-container/60 text-on-secondary-container">
+                <span className="material-symbols-outlined text-[16px]">shuffle</span>
                 <span>
-                  Định dạng xen kẽ:{" "}
+                  {bi("Mixed format: ", "Định dạng xen kẽ: ")}
                   {mixedSubMode === "quiz"
-                    ? "Trắc nghiệm 4 đáp án"
+                    ? bi("4-Choice Quiz", "Trắc nghiệm 4 đáp án")
                     : mixedSubMode === "typing"
-                    ? "Gõ từ ngữ cảnh"
+                    ? bi("Context Typing", "Gõ từ ngữ cảnh")
                     : mixedSubMode === "listening"
-                    ? "Nghe chép chính tả"
-                    : "Flashcard phản xạ"}
+                    ? bi("Listening Dictation", "Nghe chép chính tả")
+                    : bi("Reflex Flashcard", "Flashcard phản xạ")}
                 </span>
               </div>
 
               {mixedSubMode === "quiz" && (
                 <div className="space-y-4">
-                  <h3 className="text-3xl font-black font-display text-slate-900 dark:text-white">
+                  <h3 className="font-headline-lg text-headline-lg text-accent-forest font-extrabold">
                     {currentCard.word}
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
                     {quizOptions.map((opt, idx) => (
                       <button
-                        key={`${opt.id}_mix_${idx}`}
+                        key={`${opt.id}_${idx}`}
                         onClick={() => answerQuestion(opt.id === currentCard.id)}
-                        className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161F30] hover:border-emerald-500 text-xs sm:text-sm font-bold text-left flex items-center justify-between"
+                        className="p-4 rounded-2xl border-2 border-hairline-border bg-surface-card hover:border-primary-container hover:bg-surface-container-low transition-all text-left flex items-center justify-between"
                       >
-                        <span>{opt.meaning}</span>
-                        <KeyboardBadge shortcut={String(idx + 1)} className="ml-2" />
+                        <span className="font-body-md text-body-md font-semibold text-accent-forest">
+                          {opt.meaning}
+                        </span>
+                        <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-surface-subtle text-text-muted">
+                          [{idx + 1}]
+                        </span>
                       </button>
                     ))}
                   </div>
@@ -1011,77 +1544,76 @@ function GamesHubContent() {
               )}
 
               {mixedSubMode === "typing" && (
-                <div className="space-y-4">
-                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                    <span className="text-xs text-slate-400">Nghĩa tiếng Việt:</span>
-                    <h3 className="text-2xl font-bold text-emerald-700 dark:text-emerald-300">
-                      {currentCard.meaning}
-                    </h3>
+                <form onSubmit={handleTypingSubmit} className="space-y-4 max-w-md mx-auto">
+                  <div className="p-4 rounded-2xl bg-surface-canvas border border-hairline-border font-headline-sm text-headline-sm font-bold text-accent-forest">
+                    {currentCard.meaning}
                   </div>
-                  <form onSubmit={handleTypingSubmit} className="space-y-3">
-                    <input
-                      type="text"
-                      autoFocus
-                      required
-                      value={typedInput}
-                      onChange={(e) => setTypedInput(e.target.value)}
-                      placeholder="Gõ từ tiếng Anh..."
-                      className="w-full h-12 px-4 text-center rounded-xl border-2 border-emerald-500 text-lg font-bold"
-                    />
-                    <button type="submit" className="btn-tactile-primary py-2.5 px-6 text-xs">
-                      Xác nhận gõ đúng
-                    </button>
-                  </form>
-                </div>
+                  <input
+                    type="text"
+                    autoFocus
+                    required
+                    value={typedInput}
+                    onChange={(e) => setTypedInput(e.target.value)}
+                    placeholder={bi("Type the matching English word...", "Gõ từ tiếng Anh tương ứng...")}
+                    className="w-full h-14 px-6 text-center rounded-full bg-surface-canvas border-2 border-hairline-border text-xl font-bold tracking-wide focus:bg-surface-card focus:outline-none focus:border-primary-container"
+                  />
+                  <button
+                    type="submit"
+                    className="w-full py-3 rounded-full bg-accent-forest hover:bg-primary-container text-on-primary hover:text-accent-forest font-label-md text-label-md font-bold transition-colors"
+                  >
+                    {bi("Check Answer", "Kiểm tra đáp án")}
+                  </button>
+                </form>
               )}
 
               {mixedSubMode === "listening" && (
-                <div className="space-y-4">
+                <form onSubmit={handleTypingSubmit} className="space-y-4 max-w-md mx-auto">
                   <button
-                    onClick={() => soundFX.speak(currentCard.word, "en-US", audioSpeed)}
-                    className="btn-tactile-primary py-3 px-6 text-xs inline-flex items-center gap-2"
+                    type="button"
+                    onClick={() => soundFX.speak(currentCard.word, "en-US")}
+                    className="px-6 py-3 rounded-full bg-accent-forest hover:bg-primary-container text-on-primary hover:text-accent-forest font-label-md text-label-md font-bold inline-flex items-center gap-2"
                   >
-                    <Volume2 className="h-5 w-5" />
-                    <span>Nghe audio phát âm</span>
+                    <span className="material-symbols-outlined text-[20px]">volume_up</span>
+                    <span>{bi("Play Audio", "Nghe phát âm")}</span>
                   </button>
-                  <form onSubmit={handleTypingSubmit} className="space-y-3">
-                    <input
-                      type="text"
-                      autoFocus
-                      required
-                      value={typedInput}
-                      onChange={(e) => setTypedInput(e.target.value)}
-                      placeholder="Gõ từ bạn vừa nghe..."
-                      className="w-full h-12 px-4 text-center rounded-xl border-2 border-emerald-500 text-lg font-bold"
-                    />
-                    <button type="submit" className="btn-tactile-primary py-2.5 px-6 text-xs">
-                      Kiểm tra
-                    </button>
-                  </form>
-                </div>
+                  <input
+                    type="text"
+                    autoFocus
+                    required
+                    value={typedInput}
+                    onChange={(e) => setTypedInput(e.target.value)}
+                    placeholder={bi("Type the word you heard...", "Gõ từ bạn vừa nghe được...")}
+                    className="w-full h-14 px-6 text-center rounded-full bg-surface-canvas border-2 border-hairline-border text-xl font-bold tracking-wide focus:bg-surface-card focus:outline-none focus:border-primary-container"
+                  />
+                  <button
+                    type="submit"
+                    className="w-full py-3 rounded-full bg-accent-forest hover:bg-primary-container text-on-primary hover:text-accent-forest font-label-md text-label-md font-bold transition-colors"
+                  >
+                    {bi("Check", "Kiểm tra")}
+                  </button>
+                </form>
               )}
 
               {mixedSubMode === "flashcard" && (
-                <div className="space-y-4">
-                  <div className="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                    <h3 className="text-3xl font-black">{currentCard.word}</h3>
-                    <p className="text-xs text-emerald-600 font-mono mt-1">{currentCard.phoneticIpa}</p>
-                    <p className="text-sm font-semibold text-slate-700 dark:text-slate-300 mt-2">
-                      "{currentCard.meaning}"
-                    </p>
+                <div className="space-y-4 max-w-md mx-auto">
+                  <div className="p-8 rounded-[24px] bg-surface-canvas border border-hairline-border space-y-2">
+                    <h3 className="font-headline-lg text-headline-lg font-bold text-accent-forest">
+                      {currentCard.word}
+                    </h3>
+                    <p className="font-body-md text-body-md text-primary font-semibold">{currentCard.meaning}</p>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <button
-                      onClick={() => answerQuestion(true)}
-                      className="btn-tactile-primary py-3 text-xs"
+                      onClick={() => answerQuestion(false)}
+                      className="py-3 rounded-full bg-surface-card border-2 border-error/30 text-error hover:bg-error-container font-label-md text-label-md font-bold"
                     >
-                      Tôi đã thuộc (+20 Xu)
+                      {bi("Still Learning", "Chưa thuộc")}
                     </button>
                     <button
-                      onClick={() => answerQuestion(false)}
-                      className="btn-tactile-secondary py-3 text-xs text-rose-600"
+                      onClick={() => answerQuestion(true)}
+                      className="py-3 rounded-full bg-accent-forest hover:bg-primary-container text-on-primary hover:text-accent-forest font-label-md text-label-md font-bold"
                     >
-                      Chưa nhớ rõ
+                      {bi("Got It", "Đã nhớ")}
                     </button>
                   </div>
                 </div>
@@ -1092,90 +1624,109 @@ function GamesHubContent() {
       )}
 
       {/* ========================================================================= */}
-      {/* 3. MÀN HÌNH TỔNG KẾT VÁN ĐẤU (END-OF-GAME SUMMARY SCREEN) */}
+      {/* 6. FINISHED SESSION RESULT SCREEN */}
       {/* ========================================================================= */}
       {session && session.isFinished && (
-        <div className="max-w-xl mx-auto p-8 rounded-3xl bg-white dark:bg-[#121826] border border-slate-200/90 dark:border-slate-800 shadow-2xl text-center space-y-6 animate-in zoom-in-95">
-          <div className="h-16 w-16 mx-auto rounded-3xl bg-amber-50 dark:bg-amber-950/60 text-amber-500 flex items-center justify-center shadow-lg shadow-amber-500/20 border border-amber-300/60">
-            <Trophy className="h-9 w-9" />
+        <div className="bg-surface-card rounded-[28px] p-6 sm:p-10 border border-hairline-border shadow-xl space-y-6 text-center max-w-xl mx-auto animate-in fade-in">
+          <div className="w-20 h-20 rounded-full bg-primary-container text-accent-forest flex items-center justify-center mx-auto shadow-md">
+            <span className="material-symbols-outlined text-[40px]">trophy</span>
           </div>
 
           <div>
-            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-600">
-              {CORE_GAME_MODES.find((m) => m.id === session.mode)?.name} • Hoàn thành
+            <span className="font-label-sm text-label-sm font-bold uppercase tracking-wider text-primary">
+              {localizedModes.find((m) => m.id === session.mode)?.name} • {bi("COMPLETED", "HOÀN THÀNH")}
             </span>
-            <h2 className="text-2xl font-black font-display text-slate-900 dark:text-white mt-1">
-              Ván đấu phản xạ hoàn tất!
+            <h2 className="font-headline-lg text-headline-lg text-accent-forest font-extrabold tracking-tight mt-1">
+              {bi("Reflex Session Complete!", "Ván đấu phản xạ hoàn tất!")}
             </h2>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+            <p className="font-body-sm text-body-sm text-text-muted mt-1">
               {session.correctCount >= session.wrongCount
-                ? "Xuất sắc! Tốc độ phản xạ và độ chính xác của bạn rất tốt."
-                : "Tiếp tục luyện tập thêm để củng cố nơ-ron liên kết từ vựng nhé!"}
+                ? bi(
+                    "Awesome! Your recall speed and accuracy are impressive.",
+                    "Xuất sắc! Tốc độ phản xạ và độ chính xác của bạn rất ấn tượng."
+                  )
+                : bi(
+                    "Keep practicing to strengthen your vocabulary memory pathways!",
+                    "Tiếp tục luyện tập thêm để củng cố nơ-ron liên kết từ vựng nhé!"
+                  )}
             </p>
           </div>
 
-          {/* Metrics Grid */}
+          {/* Metrics 4-Box Grid */}
           <div className="grid grid-cols-4 gap-2.5">
-            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
-              <span className="text-[11px] text-slate-500 font-semibold">Chính xác</span>
-              <div className="text-xl font-black font-mono text-slate-900 dark:text-white mt-0.5">
+            <div className="p-3.5 rounded-2xl bg-surface-canvas border border-hairline-border">
+              <span className="font-label-sm text-[11px] text-text-muted font-semibold">
+                {bi("Accuracy", "Chính xác")}
+              </span>
+              <div className="font-stat-counter text-headline-md text-accent-forest font-extrabold mt-0.5">
                 {accuracyPercent}%
               </div>
             </div>
-            <div className="p-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
-              <span className="text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold">Đúng</span>
-              <div className="text-xl font-black font-mono text-emerald-600 mt-0.5">
+            <div className="p-3.5 rounded-2xl bg-secondary-container/40 border border-secondary-container">
+              <span className="font-label-sm text-[11px] text-on-secondary-container font-semibold">
+                {bi("Correct", "Đúng")}
+              </span>
+              <div className="font-stat-counter text-headline-md text-primary font-extrabold mt-0.5">
                 {session.correctCount}
               </div>
             </div>
-            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
-              <span className="text-[11px] text-slate-500 font-semibold">Combo</span>
-              <div className="text-xl font-black font-mono text-amber-500 mt-0.5">
+            <div className="p-3.5 rounded-2xl bg-surface-canvas border border-hairline-border">
+              <span className="font-label-sm text-[11px] text-text-muted font-semibold">Combo</span>
+              <div className="font-stat-counter text-headline-md text-accent-forest font-extrabold mt-0.5">
                 {session.maxCombo} 🔥
               </div>
             </div>
-            <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300/80">
-              <span className="text-[11px] text-amber-800 font-semibold">Xu nhận</span>
-              <div className="text-xl font-black font-mono text-amber-700 dark:text-amber-300 mt-0.5">
+            <div className="p-3.5 rounded-2xl bg-secondary-container/60 border border-secondary-container">
+              <span className="font-label-sm text-[11px] text-on-secondary-container font-semibold">
+                {bi("Coins", "Xu nhận")}
+              </span>
+              <div className="font-stat-counter text-headline-md text-secondary font-extrabold mt-0.5">
                 +{session.sessionCoins} 🪙
               </div>
             </div>
           </div>
 
-          {/* =================================================================== */}
-          {/* DANH SÁCH TỪ SAI & NÚT LUYỆN LẠI NGAY */}
-          {/* =================================================================== */}
+          {/* Wrong Cards Retry Container */}
           {session.wrongCards && session.wrongCards.length > 0 && (
-            <div className="p-4 rounded-2xl bg-rose-50/60 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 text-left space-y-3">
+            <div className="p-4 rounded-2xl bg-error-container/60 border border-error/20 text-left space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-rose-800 dark:text-rose-200 flex items-center gap-1.5">
-                  <AlertCircle className="h-4 w-4 text-rose-600" />
-                  <span>Các từ cần củng cố ({session.wrongCards.length} từ)</span>
+                <span className="font-label-md text-label-md font-bold text-on-error-container flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-error text-[18px]">error</span>
+                  <span>
+                    {bi(
+                      `Words to reinforce (${session.wrongCards.length})`,
+                      `Các từ cần củng cố (${session.wrongCards.length} từ)`
+                    )}
+                  </span>
                 </span>
-                <span className="text-[10px] text-rose-600 font-mono">Cần luyện thêm</span>
+                <span className="font-label-sm text-[11px] text-error font-bold">
+                  {bi("Needs practice", "Cần luyện thêm")}
+                </span>
               </div>
 
-              <div className="divide-y divide-rose-200/50 dark:divide-rose-900/40 max-h-40 overflow-y-auto pr-1">
+              <div className="divide-y divide-error/15 max-h-40 overflow-y-auto pr-1">
                 {session.wrongCards.map((card) => (
-                  <div key={card.id} className="py-2 flex items-center justify-between text-xs">
+                  <div key={card.id} className="py-2 flex items-center justify-between font-body-sm text-body-sm">
                     <div>
-                      <strong className="text-rose-950 dark:text-rose-100">{card.word}</strong>{" "}
-                      <span className="text-rose-700/70 dark:text-rose-300/70 font-mono text-[11px]">
-                        {card.phoneticIpa}
-                      </span>
-                      <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">{card.meaning}</p>
+                      <strong className="text-on-error-container font-bold">{card.word}</strong>{" "}
+                      <span className="font-mono text-xs text-text-muted">{card.phoneticIpa}</span>
+                      <p className="font-body-sm text-xs text-text-muted mt-0.5">{card.meaning}</p>
                     </div>
                   </div>
                 ))}
               </div>
 
-              {/* Nút Luyện lại các từ sai ngay */}
               <button
                 onClick={handleRetryWrongCards}
-                className="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full py-2.5 px-4 rounded-full font-label-md text-label-md font-bold bg-error hover:bg-error/90 text-on-error shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <RotateCcw className="h-4 w-4" />
-                <span>Luyện lại ngay {session.wrongCards.length} từ này</span>
+                <span className="material-symbols-outlined text-[18px]">replay</span>
+                <span>
+                  {bi(
+                    `Retry these ${session.wrongCards.length} words now`,
+                    `Luyện lại ngay ${session.wrongCards.length} từ này`
+                  )}
+                </span>
               </button>
             </div>
           )}
@@ -1184,21 +1735,21 @@ function GamesHubContent() {
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
             <button
               onClick={() => handleLaunchGame(activeMode, selectedDeckId)}
-              className="btn-tactile-primary flex-1 py-3 text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              className="flex-1 py-3 px-5 rounded-full bg-accent-forest hover:bg-primary-container text-on-primary hover:text-accent-forest font-label-md text-label-md font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
-              <RotateCcw className="h-4 w-4" />
-              <span>Chơi lại ván mới</span>
+              <span className="material-symbols-outlined text-[18px]">replay</span>
+              <span>{bi("Play Again", "Chơi lại ván mới")}</span>
             </button>
             <button
               onClick={() => setIsSelectingMode(true)}
-              className="btn-tactile-secondary flex-1 py-3 text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              className="flex-1 py-3 px-5 rounded-full bg-surface-subtle hover:bg-surface-canvas text-accent-forest font-label-md text-label-md font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-hairline-border"
             >
-              <Gamepad2 className="h-4 w-4" />
-              <span>Chọn chế độ khác</span>
+              <span className="material-symbols-outlined text-[18px]">sports_esports</span>
+              <span>{bi("Switch Mode", "Chọn chế độ khác")}</span>
             </button>
             <Link href="/" className="flex-1">
-              <button className="w-full py-3 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
-                Về Dashboard
+              <button className="w-full py-3 px-5 rounded-full bg-surface-card hover:bg-surface-subtle text-accent-forest font-label-md text-label-md font-bold transition-colors border border-hairline-border cursor-pointer">
+                {bi("Back to Overview", "Về Dashboard")}
               </button>
             </Link>
           </div>
@@ -1212,8 +1763,8 @@ export default function GamesHubPage() {
   return (
     <React.Suspense
       fallback={
-        <div className="py-20 text-center text-slate-400 font-mono text-xs">
-          Đang tải phòng game phản xạ...
+        <div className="py-20 text-center text-text-muted font-mono text-body-sm">
+          Loading Reflex Practice Arena...
         </div>
       }
     >

@@ -26,6 +26,7 @@ import { useGameStore } from "@/lib/store/use-game-store";
 import { WordLookupPopover } from "@/components/ui/word-lookup-popover";
 import { KeyboardBadge } from "@/components/ui/keyboard-badge";
 import { normalizeAnswer } from "@/lib/grammar-utils";
+import { useI18n } from "@/lib/i18n";
 
 interface PracticeLine {
   index: number;
@@ -101,6 +102,7 @@ const SAMPLE_LESSONS: DictationLesson[] = [
 ];
 
 export default function DictationStudioPage() {
+  const { bi } = useI18n();
   const { diamonds } = useGameStore();
 
   const [lessons, setLessons] = React.useState<DictationLesson[]>(SAMPLE_LESSONS);
@@ -284,7 +286,10 @@ export default function DictationStudioPage() {
             </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Nghe chép chính tả 3 cấp độ đục lỗ kết hợp thu âm nhại giọng Shadowing.
+            {bi(
+              "3-level cloze listening dictation combined with native Shadowing voice recording.",
+              "Nghe chép chính tả 3 cấp độ đục lỗ kết hợp thu âm nhại giọng Shadowing."
+            )}
           </p>
         </div>
 
@@ -321,7 +326,7 @@ export default function DictationStudioPage() {
             className="btn-tactile-secondary py-2.5 px-3.5 text-xs inline-flex items-center gap-1.5"
           >
             <LinkIcon className="h-3.5 w-3.5 text-rose-500" />
-            <span>Dán link YouTube</span>
+            <span>{bi("Paste YouTube Link", "Dán link YouTube")}</span>
           </button>
         </div>
       </div>
@@ -352,7 +357,7 @@ export default function DictationStudioPage() {
                   className="btn-tactile-primary py-2.5 px-4 text-xs inline-flex items-center gap-2"
                 >
                   {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 fill-current" />}
-                  <span>{isPlaying ? "Tạm dừng" : "Nghe câu này"}</span>
+                  <span>{isPlaying ? bi("Pause", "Tạm dừng") : bi("Play Sentence", "Nghe câu này")}</span>
                   <KeyboardBadge shortcut="Space" className="bg-emerald-900/60 text-emerald-100 border-emerald-500/60 ml-1" />
                 </button>
 
@@ -361,10 +366,10 @@ export default function DictationStudioPage() {
                   className={`btn-tactile-secondary py-2 px-3 text-xs inline-flex items-center gap-1 ${
                     isLooping ? "border-emerald-500 text-emerald-600 dark:text-emerald-400" : ""
                   }`}
-                  title="Bật/Tắt lặp lại câu (Phím L)"
+                  title={bi("Toggle loop (Key L)", "Bật/Tắt lặp lại câu (Phím L)")}
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  <span>Lặp</span>
+                  <span>{bi("Loop", "Lặp")}</span>
                   <KeyboardBadge shortcut="L" />
                 </button>
               </div>
@@ -374,7 +379,7 @@ export default function DictationStudioPage() {
                   onClick={prevLine}
                   disabled={activeLineIndex === 0}
                   className="btn-tactile-secondary h-9 w-9 p-0 flex items-center justify-center disabled:opacity-40"
-                  title="Câu trước (Phím A)"
+                  title={bi("Previous sentence (Key A)", "Câu trước (Phím A)")}
                 >
                   <ArrowLeft className="h-4 w-4" />
                 </button>
@@ -382,7 +387,7 @@ export default function DictationStudioPage() {
                 <button
                   onClick={cycleSpeed}
                   className="btn-tactile-secondary h-9 px-3 text-xs font-mono font-bold"
-                  title="Tốc độ (Phím S)"
+                  title={bi("Playback speed (Key S)", "Tốc độ (Phím S)")}
                 >
                   {speed}x
                 </button>
@@ -391,7 +396,7 @@ export default function DictationStudioPage() {
                   onClick={nextLine}
                   disabled={activeLineIndex + 1 >= currentLesson.lines.length}
                   className="btn-tactile-secondary h-9 w-9 p-0 flex items-center justify-center disabled:opacity-40"
-                  title="Câu sau (Phím D)"
+                  title={bi("Next sentence (Key D)", "Câu sau (Phím D)")}
                 >
                   <ArrowRight className="h-4 w-4" />
                 </button>
@@ -405,9 +410,11 @@ export default function DictationStudioPage() {
               <div className="flex items-center justify-between">
                 <span className="font-bold text-sm text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
                   <Mic className="h-4 w-4 text-emerald-600" />
-                  <span>Shadowing Studio (Nhại giọng bản xứ)</span>
+                  <span>{bi("Shadowing Studio (Native Mimic)", "Shadowing Studio (Nhại giọng bản xứ)")}</span>
                 </span>
-                <span className="text-xs text-slate-500">Nghe mẫu rồi bấm ghi âm</span>
+                <span className="text-xs text-slate-500">
+                  {bi("Listen first, then press record", "Nghe mẫu rồi bấm ghi âm")}
+                </span>
               </div>
 
               {/* Sóng âm Visualizer */}
@@ -435,17 +442,21 @@ export default function DictationStudioPage() {
                   }`}
                 >
                   {isRecording ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-                  <span>{isRecording ? "Đang thu âm... (Bấm dừng)" : "Bắt đầu nhại giọng"}</span>
+                  <span>
+                    {isRecording
+                      ? bi("Recording... (Click to stop)", "Đang thu âm... (Bấm dừng)")
+                      : bi("Start Shadowing", "Bắt đầu nhại giọng")}
+                  </span>
                 </button>
 
                 {shadowingScore && (
                   <div className="flex items-center gap-3 animate-in zoom-in-95">
                     <div className="text-right">
-                      <div className="text-[10px] text-slate-500">Khớp từ:</div>
+                      <div className="text-[10px] text-slate-500">{bi("Word match:", "Khớp từ:")}</div>
                       <span className="text-sm font-mono font-black text-emerald-600">{shadowingScore.accuracy}%</span>
                     </div>
                     <div className="text-right">
-                      <div className="text-[10px] text-slate-500">Ngữ điệu:</div>
+                      <div className="text-[10px] text-slate-500">{bi("Intonation:", "Ngữ điệu:")}</div>
                       <span className="text-sm font-mono font-black text-sky-600">{shadowingScore.pitch}%</span>
                     </div>
                   </div>
@@ -461,7 +472,9 @@ export default function DictationStudioPage() {
             {/* Bộ lọc cấp độ đục lỗ */}
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
               <div className="flex items-center gap-1.5">
-                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Đục lỗ:</span>
+                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                  {bi("Cloze:", "Đục lỗ:")}
+                </span>
                 {(["easy", "medium", "hard"] as const).map((lvl) => (
                   <button
                     key={lvl}
@@ -472,13 +485,17 @@ export default function DictationStudioPage() {
                         : "btn-tactile-secondary py-1 px-3 text-xs text-slate-600 dark:text-slate-400"
                     }`}
                   >
-                    {lvl === "easy" ? "Dễ" : lvl === "medium" ? "Vừa" : "Khó (100%)"}
+                    {lvl === "easy"
+                      ? bi("Easy", "Dễ")
+                      : lvl === "medium"
+                      ? bi("Medium", "Vừa")
+                      : bi("Hard (100%)", "Khó (100%)")}
                   </button>
                 ))}
               </div>
 
               <span className="text-xs font-mono font-bold text-slate-600 dark:text-slate-400">
-                Câu {activeLineIndex + 1} / {currentLesson.lines.length}
+                {bi("Line", "Câu")} {activeLineIndex + 1} / {currentLesson.lines.length}
               </span>
             </div>
 
@@ -538,7 +555,7 @@ export default function DictationStudioPage() {
                     onClick={() => setShowTranslation(true)}
                     className="text-emerald-700 dark:text-emerald-400 hover:underline font-bold inline-flex items-center gap-1"
                   >
-                    <span>Xem bản dịch nghĩa</span>
+                    <span>{bi("Show translation", "Xem bản dịch nghĩa")}</span>
                     <KeyboardBadge shortcut="H" className="ml-1" />
                   </button>
                 )}
@@ -554,14 +571,16 @@ export default function DictationStudioPage() {
                   }}
                   className="text-xs text-amber-700 dark:text-amber-400 font-bold hover:underline"
                 >
-                  Hiển thị đáp án
+                  {bi("Reveal Answers", "Hiển thị đáp án")}
                 </button>
               </div>
             </div>
 
             {/* Toàn bộ kịch bản bài nghe */}
             <div className="space-y-2">
-              <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Toàn bộ kịch bản bài nghe:</span>
+              <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                {bi("Full Transcript:", "Toàn bộ kịch bản bài nghe:")}
+              </span>
               <div className="max-h-56 overflow-y-auto space-y-2 pr-1">
                 {currentLesson.lines.map((line, idx) => (
                   <div
@@ -578,7 +597,9 @@ export default function DictationStudioPage() {
                     }`}
                   >
                     <div className="flex justify-between items-center mb-1">
-                      <span className="font-bold text-[10px] text-emerald-600">Câu {idx + 1}</span>
+                      <span className="font-bold text-[10px] text-emerald-600">
+                        {bi("Line", "Câu")} {idx + 1}
+                      </span>
                       <span className="font-mono text-[10px]">{line.startTime}s - {line.endTime}s</span>
                     </div>
                     <p className="line-clamp-2">{line.text}</p>
@@ -607,10 +628,13 @@ export default function DictationStudioPage() {
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
           <div className="w-full max-w-md rounded-3xl bg-white dark:bg-[#121826] border border-slate-200 dark:border-slate-800 p-6 sm:p-7 shadow-2xl space-y-4">
             <h3 className="text-xl font-extrabold font-display text-slate-900 dark:text-white">
-              Nạp Video YouTube Luyện Dictation
+              {bi("Import YouTube Video for Dictation", "Nạp Video YouTube Luyện Dictation")}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Dán URL video YouTube bất kỳ. Hệ thống sẽ trích xuất phụ đề và tạo bài tập đục lỗ 3 cấp độ.
+              {bi(
+                "Paste any YouTube URL. The system extracts captions and builds a 3-level cloze dictation lesson.",
+                "Dán URL video YouTube bất kỳ. Hệ thống sẽ trích xuất phụ đề và tạo bài tập đục lỗ 3 cấp độ."
+              )}
             </p>
 
             <form onSubmit={handleAddCustomYoutube} className="space-y-3.5">
@@ -626,9 +650,9 @@ export default function DictationStudioPage() {
               <div className="p-3 rounded-2xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200/80 dark:border-sky-800/60 flex items-center justify-between text-xs font-semibold text-sky-800 dark:text-sky-300">
                 <span className="flex items-center gap-1.5">
                   <Gem className="h-4 w-4 text-sky-500" />
-                  <span>Chi phí xử lý video (&lt; 5 phút):</span>
+                  <span>{bi("Processing cost (< 5 min):", "Chi phí xử lý video (< 5 phút):")}</span>
                 </span>
-                <span className="font-mono font-bold">30 Kim Cương</span>
+                <span className="font-mono font-bold">{bi("30 Diamonds", "30 Kim Cương")}</span>
               </div>
 
               <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
@@ -637,13 +661,13 @@ export default function DictationStudioPage() {
                   onClick={() => setShowCustomModal(false)}
                   className="btn-tactile-secondary py-2 px-4 text-xs"
                 >
-                  Hủy
+                  {bi("Cancel", "Hủy")}
                 </button>
                 <button
                   type="submit"
                   className="btn-tactile-primary py-2 px-5 text-xs font-bold"
                 >
-                  Bắt đầu tạo bài học
+                  {bi("Generate Lesson", "Bắt đầu tạo bài học")}
                 </button>
               </div>
             </form>

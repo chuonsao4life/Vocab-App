@@ -16,7 +16,7 @@ export async function login(formData: FormData): Promise<AuthActionResult> {
   const next = (formData.get("next") as string) || "/";
 
   if (!email || !password) {
-    return { error: "Vui lòng nhập đầy đủ Email và Mật khẩu." };
+    return { error: "Please enter both your email and password." };
   }
 
   const supabase = await createClient();
@@ -28,9 +28,9 @@ export async function login(formData: FormData): Promise<AuthActionResult> {
   if (error) {
     let friendlyError = error.message;
     if (error.message.includes("Invalid login credentials")) {
-      friendlyError = "Email hoặc mật khẩu không chính xác. Vui lòng kiểm tra lại.";
+      friendlyError = "Incorrect email or password. Please try again.";
     } else if (error.message.includes("Email not confirmed")) {
-      friendlyError = "Email của bạn chưa được xác nhận. Vui lòng kiểm tra hộp thư.";
+      friendlyError = "Your email has not been confirmed yet. Please check your inbox.";
     }
     return { error: friendlyError };
   }
@@ -46,11 +46,11 @@ export async function signup(formData: FormData): Promise<AuthActionResult> {
   const next = (formData.get("next") as string) || "/";
 
   if (!email || !password) {
-    return { error: "Vui lòng nhập đầy đủ Email và Mật khẩu." };
+    return { error: "Please enter both your email and password." };
   }
 
   if (password.length < 6) {
-    return { error: "Mật khẩu bảo mật phải có ít nhất 6 ký tự." };
+    return { error: "Password must be at least 6 characters long." };
   }
 
   const supabase = await createClient();
@@ -68,7 +68,7 @@ export async function signup(formData: FormData): Promise<AuthActionResult> {
   if (error) {
     let friendlyError = error.message;
     if (error.message.includes("User already registered")) {
-      friendlyError = "Email này đã được đăng ký. Vui lòng chuyển sang Đăng nhập.";
+      friendlyError = "This email is already registered. Please sign in instead.";
     }
     return { error: friendlyError };
   }
@@ -82,7 +82,7 @@ export async function signup(formData: FormData): Promise<AuthActionResult> {
   // Ngược lại, thông báo cần xác thực email
   return {
     success: true,
-    message: "Đăng ký thành công! Vui lòng kiểm tra email của bạn để xác nhận tài khoản trước khi tiếp tục.",
+    message: "Sign-up successful! Please check your email to confirm your account before continuing.",
   };
 }
 

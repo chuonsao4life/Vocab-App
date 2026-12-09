@@ -4,6 +4,7 @@ import { CardItem } from "./use-game-store";
 import { INITIAL_DECKS, DeckItem } from "@/lib/data/roadmaps";
 import { soundFX } from "@/lib/audio";
 import { getTodayString, SrsScheduleResult } from "@/lib/srs-engine";
+import { findMatchingCardIndex } from "@/lib/importer/card-matching";
 
 interface SrsSaverState {
   decks: DeckItem[];
@@ -16,6 +17,7 @@ interface SrsSaverState {
     partOfSpeech?: string;
     exampleEn?: string;
     exampleVi?: string;
+    imageUrl?: string;
     deckId?: string;
   }) => CardItem;
 
@@ -62,6 +64,7 @@ export const useSrsSaver = create<SrsSaverState>()(
         partOfSpeech = "noun",
         exampleEn = "",
         exampleVi = "",
+        imageUrl,
         deckId,
       }) => {
         const targetDeckId = deckId || "personal-my-words";
@@ -74,6 +77,7 @@ export const useSrsSaver = create<SrsSaverState>()(
           partOfSpeech: partOfSpeech.trim(),
           exampleEn: exampleEn.trim(),
           exampleVi: exampleVi.trim(),
+          imageUrl: imageUrl?.trim() || undefined,
           srsLevel: 0, // Mới lưu vào Level 0
           nextReviewDate: getTodayString(), // Cần học ngay hôm nay
         };
@@ -198,57 +202,84 @@ export const useSrsSaver = create<SrsSaverState>()(
           const targetDeck = state.decks.find((d) => d.id === deckId);
           if (!targetDeck) return state;
 
-          const existingCardsMap = new Map<string, CardItem>();
-          targetDeck.cards.forEach((c) => {
-            const key = `${c.word.trim().toLowerCase()}|${(c.partOfSpeech || "").trim().toLowerCase()}`;
-            existingCardsMap.set(key, c);
+          const existingCards: CardItem[] = [...targetDeck.cards];
+          const newlyAddedCards: CardItem[] = [];
+
+          const mergeOverwrite = (
+            existing: CardItem,
+            incoming: Omit<CardItem, "id" | "deckId">
+          ): CardItem => {
+            const nextWord = incoming.word?.trim();
+            const nextMeaning = incoming.meaning?.trim();
+            const nextIpa = incoming.phoneticIpa?.trim();
+            const nextPos = incoming.partOfSpeech?.trim();
+            const nextCefr = incoming.cefrLevel?.trim();
+            const nextExampleEn = incoming.exampleEn?.trim();
+            const nextExampleVi = incoming.exampleVi?.trim();
+            const nextImageUrl = incoming.imageUrl?.trim();
+
+            return {
+              ...existing,
+              word: nextWord || existing.word,
+              meaning: nextMeaning || existing.meaning,
+              phoneticIpa: nextIpa || existing.phoneticIpa,
+              partOfSpeech: nextPos || existing.partOfSpeech,
+              cefrLevel: nextCefr || existing.cefrLevel,
+              exampleEn: nextExampleEn || existing.exampleEn,
+              exampleVi: nextExampleVi || existing.exampleVi,
+              imageUrl: nextImageUrl || existing.imageUrl,
+              // Bảo toàn id, deckId và tiến độ học SRS của thẻ cũ
+              id: existing.id,
+              deckId: existing.deckId,
+              srsLevel: existing.srsLevel,
+              lastReviewedAt: existing.lastReviewedAt,
+              nextReviewDate: existing.nextReviewDate,
+            };
+          };
+
+          const createCard = (item: Omit<CardItem, "id" | "deckId">): CardItem => ({
+            id: `card_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+            deckId,
+            ...item,
+            word: item.word.trim(),
+            meaning: item.meaning.trim(),
+            phoneticIpa: (item.phoneticIpa || "").trim(),
+            partOfSpeech: (item.partOfSpeech || "").trim(),
+            exampleEn: (item.exampleEn || "").trim(),
+            exampleVi: (item.exampleVi || "").trim(),
+            srsLevel: item.srsLevel ?? 0,
+            nextReviewDate: item.nextReviewDate || todayStr,
           });
 
-          const nextCards: CardItem[] = [...targetDeck.cards];
-
           newCardsData.forEach((item) => {
-            const key = `${item.word.trim().toLowerCase()}|${(item.partOfSpeech || "").trim().toLowerCase()}`;
-            const existing = existingCardsMap.get(key);
+            const existingIdx = findMatchingCardIndex(existingCards, item);
+            const addedIdx =
+              existingIdx === -1 ? findMatchingCardIndex(newlyAddedCards, item) : -1;
+            const hasMatch = existingIdx !== -1 || addedIdx !== -1;
 
-            if (existing) {
+            if (hasMatch) {
               if (duplicateMode === "skip") {
                 skippedCount++;
               } else if (duplicateMode === "overwrite") {
-                const idx = nextCards.findIndex((c) => c.id === existing.id);
-                if (idx !== -1) {
-                  nextCards[idx] = {
-                    ...existing,
-                    ...item,
-                    phoneticIpa: item.phoneticIpa || existing.phoneticIpa,
-                    meaning: item.meaning || existing.meaning,
-                  };
+                if (existingIdx !== -1) {
+                  existingCards[existingIdx] = mergeOverwrite(existingCards[existingIdx], item);
+                  updatedCount++;
+                } else if (addedIdx !== -1) {
+                  newlyAddedCards[addedIdx] = mergeOverwrite(newlyAddedCards[addedIdx], item);
                   updatedCount++;
                 }
               } else {
                 // keep_both
-                const cardToAdd: CardItem = {
-                  id: `card_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
-                  deckId,
-                  ...item,
-                  srsLevel: item.srsLevel ?? 0,
-                  nextReviewDate: item.nextReviewDate || todayStr,
-                };
-                nextCards.unshift(cardToAdd);
+                newlyAddedCards.push(createCard(item));
                 addedCount++;
               }
             } else {
-              const cardToAdd: CardItem = {
-                id: `card_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
-                deckId,
-                ...item,
-                srsLevel: item.srsLevel ?? 0,
-                nextReviewDate: item.nextReviewDate || todayStr,
-              };
-              nextCards.unshift(cardToAdd);
-              existingCardsMap.set(key, cardToAdd);
+              newlyAddedCards.push(createCard(item));
               addedCount++;
             }
           });
+
+          const nextCards = [...newlyAddedCards, ...existingCards];
 
           return {
             decks: state.decks.map((d) => (d.id === deckId ? { ...d, cards: nextCards } : d)),

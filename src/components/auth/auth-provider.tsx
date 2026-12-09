@@ -103,9 +103,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     async function initAuth() {
       try {
+        const timeoutPromise = new Promise<{ data: { user: null } }>((resolve) =>
+          setTimeout(() => resolve({ data: { user: null } }), 3000)
+        );
         const {
           data: { user: initialUser },
-        } = await supabase.auth.getUser();
+        } = await Promise.race([supabase.auth.getUser(), timeoutPromise]);
 
         if (isMounted) {
           if (initialUser) {

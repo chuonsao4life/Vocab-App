@@ -12,6 +12,7 @@ export interface CardItem {
   cefrLevel?: string;
   exampleEn?: string;
   exampleVi?: string;
+  imageUrl?: string;
   srsLevel: number;
   lastReviewedAt?: string;
   nextReviewDate: string;

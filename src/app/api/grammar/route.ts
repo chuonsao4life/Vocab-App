@@ -47,8 +47,11 @@ export async function GET(request: Request) {
     );
   }
 
-  // Common headers for bypass and CORS
+  // Common headers for bypass, CORS and cache prevention
   const headers = {
+    "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+    "Pragma": "no-cache",
+    "Expires": "0",
     "ngrok-skip-browser-warning": "true",
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET, OPTIONS",

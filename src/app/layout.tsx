@@ -6,7 +6,7 @@ import { Footer } from "@/components/Footer";
 
 export const metadata: Metadata = {
   title: "VocabApp - Master English with High Velocity",
-  description: "Nền tảng học tiếng Anh Spaced Repetition (SRS Leitner / FSRS) kết hợp 6 chế độ Game phản xạ, YouTube Dictation và IELTS Writing AI.",
+  description: "Modern English learning platform combining Spaced Repetition (SRS Leitner / FSRS), 6 reflex game modes, YouTube Dictation, and AI IELTS Writing.",
 };
 
 export default function RootLayout({
@@ -16,7 +16,7 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="vi"
+      lang="en"
       suppressHydrationWarning
       className="h-full"
     >

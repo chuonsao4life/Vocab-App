@@ -1,7 +1,12 @@
+"use client";
+
 import * as React from "react";
 import Link from "next/link";
+import { useI18n } from "@/lib/i18n";
 
 export function Footer() {
+  const { t } = useI18n();
+
   return (
     <footer className="w-full bg-accent-forest text-on-primary py-space-xl mt-auto">
       <div className="max-w-[1280px] mx-auto px-margin">
@@ -14,32 +19,32 @@ export function Footer() {
               VocabApp
             </span>
             <span className="text-surface-variant font-body-sm text-body-sm ml-space-sm">
-              Tăng tốc phản xạ tiếng Anh theo phong cách hiện đại
+              {t("footer.tagline")}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-space-md text-surface-variant font-label-lg text-label-lg">
             <Link className="hover:text-primary-container transition-colors" href="/">
-              Tổng quan
+              {t("footer.overview")}
             </Link>
             <Link className="hover:text-primary-container transition-colors" href="/decks">
-              Kho từ vựng
+              {t("footer.decks")}
             </Link>
             <Link className="hover:text-primary-container transition-colors" href="/grammar">
-              Ngữ pháp
+              {t("footer.grammar")}
             </Link>
             <Link className="hover:text-primary-container transition-colors" href="/study/games">
-              Luyện kỹ năng
+              {t("footer.practice")}
             </Link>
           </div>
         </div>
         <div className="pt-space-md flex flex-col sm:flex-row items-center justify-between gap-space-sm font-label-sm text-label-sm text-surface-variant/80">
-          <p className="">© 2025 VocabApp. Độc lập, hiệu quả, bứt phá năng lực ngôn ngữ.</p>
+          <p>{t("footer.copyright")}</p>
           <div className="flex items-center gap-space-md">
             <span className="flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-accent-electric"></span>
-              Hệ thống sẵn sàng
+              {t("footer.status")}
             </span>
-            <span className="">Tiêu chuẩn CEFR A1 - C2</span>
+            <span>{t("footer.cefr")}</span>
           </div>
         </div>
       </div>

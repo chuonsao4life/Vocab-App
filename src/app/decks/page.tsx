@@ -11,11 +11,13 @@ import { VocabTable } from "@/components/decks/vocab-table";
 import { EditWordModal } from "@/components/decks/edit-word-modal";
 import { DeleteConfirmModal } from "@/components/decks/delete-confirm-modal";
 import { SmartBulkImportModal } from "@/components/decks/smart-bulk-import-modal";
+import { WordImagePicker } from "@/components/decks/word-image-picker";
 import { SelectGameModeModal } from "@/components/study/select-game-mode-modal";
+import { useI18n } from "@/lib/i18n";
 
 export default function DecksPage() {
   return (
-    <React.Suspense fallback={<div className="p-8 text-center text-text-muted">Đang tải dữ liệu bộ từ...</div>}>
+    <React.Suspense fallback={<div className="p-8 text-center text-text-muted">Loading decks...</div>}>
       <DecksPageContent />
     </React.Suspense>
   );
@@ -23,6 +25,7 @@ export default function DecksPage() {
 
 function DecksPageContent() {
   const router = useRouter();
+  const { bi } = useI18n();
   const searchParams = useSearchParams();
   const activeDeckIdParam = searchParams.get("deckId");
 
@@ -69,6 +72,7 @@ function DecksPageContent() {
   const [newCefr, setNewCefr] = React.useState("B2");
   const [newExampleEn, setNewExampleEn] = React.useState("");
   const [newExampleVi, setNewExampleVi] = React.useState("");
+  const [newImageUrl, setNewImageUrl] = React.useState("");
 
   // Toast
   const [toastMessage, setToastMessage] = React.useState<string | null>(null);
@@ -110,7 +114,7 @@ function DecksPageContent() {
     setNewDeckName("");
     setNewDeckDesc("");
     setShowCreateDeckModal(false);
-    showToast(`Đã tạo bộ từ mới "${created.name}"!`);
+    showToast(bi(`Created new deck "${created.name}"!`, `Đã tạo bộ từ mới "${created.name}"!`));
     router.push(`/decks?deckId=${created.id}`);
   };
 
@@ -125,15 +129,17 @@ function DecksPageContent() {
       cefrLevel: newCefr,
       exampleEn: newExampleEn.trim(),
       exampleVi: newExampleVi.trim(),
+      imageUrl: newImageUrl.trim() || undefined,
       srsLevel: 0,
       nextReviewDate: todayStr,
     });
-    showToast(`Đã thêm từ "${newWord.trim()}"!`);
+    showToast(bi(`Added word "${newWord.trim()}"!`, `Đã thêm từ "${newWord.trim()}"!`));
     setNewWord("");
     setNewIpa("");
     setNewMeaning("");
     setNewExampleEn("");
     setNewExampleVi("");
+    setNewImageUrl("");
     setShowAddModal(false);
   };
 
@@ -145,17 +151,23 @@ function DecksPageContent() {
           <div className="flex items-center gap-2">
             <span className="flex h-2 w-2 rounded-full bg-accent-electric animate-pulse" />
             <span className="text-surface-variant font-medium">
-              Thuật toán lặp lại ngắt quãng (FSRS/SM-2) đang hoạt động tối ưu
+              {bi(
+                "Spaced Repetition (FSRS/SM-2) algorithm is running optimally",
+                "Thuật toán lặp lại ngắt quãng (FSRS/SM-2) đang hoạt động tối ưu"
+              )}
             </span>
           </div>
           <div className="hidden md:flex items-center gap-4 text-surface-variant/90">
             <span className="flex items-center gap-1">
               <span className="material-symbols-outlined text-[15px] text-primary-container">sync</span>
-              Tự động đồng bộ
+              {bi("Auto-synced", "Tự động đồng bộ")}
             </span>
             <span className="text-surface-variant/40">|</span>
             <span>
-              Mục tiêu tuần: {dueCardsCount || 14}/{dueCardsCount || 14} từ đến hạn
+              {bi(
+                `Weekly target: ${dueCardsCount || 14}/${dueCardsCount || 14} words due`,
+                `Mục tiêu tuần: ${dueCardsCount || 14}/${dueCardsCount || 14} từ đến hạn`
+              )}
             </span>
           </div>
         </div>
@@ -167,13 +179,16 @@ function DecksPageContent() {
           <div className="space-y-3 max-w-3xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-subtle text-accent-forest text-label-sm font-label-sm tracking-wider uppercase">
               <span className="material-symbols-outlined text-[16px] text-primary">library_books</span>
-              <span>Thư viện học liệu cá nhân hóa</span>
+              <span>{bi("Personalized Learning Library", "Thư viện học liệu cá nhân hóa")}</span>
             </div>
             <h1 className="font-display-lg text-display-lg-mobile md:text-display-lg font-extrabold text-accent-forest tracking-tight">
-              Kho lộ trình &amp; Quản lý bộ từ
+              {bi("Roadmaps & Vocabulary Decks", "Kho lộ trình & Quản lý bộ từ")}
             </h1>
             <p className="font-body-lg text-body-md md:text-body-lg text-text-muted leading-relaxed">
-              Quản lý tiến độ học ngắt quãng, theo dõi tỷ lệ nhớ từ vựng chuẩn CEFR và bắt đầu các phiên ôn tập tức thời với hiệu suất cao nhất.
+              {bi(
+                "Manage spaced repetition progress, track CEFR retention rates, and launch high-velocity review sessions instantly.",
+                "Quản lý tiến độ học ngắt quãng, theo dõi tỷ lệ nhớ từ vựng chuẩn CEFR và bắt đầu các phiên ôn tập tức thời với hiệu suất cao nhất."
+              )}
             </p>
           </div>
 
@@ -186,7 +201,7 @@ function DecksPageContent() {
                 type="button"
               >
                 <span className="material-symbols-outlined text-[20px]">arrow_back</span>
-                <span>Tất cả bộ từ</span>
+                <span>{bi("All Decks", "Tất cả bộ từ")}</span>
               </button>
             )}
             <button
@@ -199,7 +214,9 @@ function DecksPageContent() {
               type="button"
             >
               <span className="material-symbols-outlined text-[20px]">filter_list</span>
-              <span>{selectedDeck ? "Đang xem chi tiết" : "Bộ lọc & Sắp xếp"}</span>
+              <span>
+                {selectedDeck ? bi("Viewing Details", "Đang xem chi tiết") : bi("Filter & Sort", "Bộ lọc & Sắp xếp")}
+              </span>
             </button>
             <button
               onClick={() => setShowCreateDeckModal(true)}
@@ -207,17 +224,17 @@ function DecksPageContent() {
               type="button"
             >
               <span className="material-symbols-outlined text-[22px]">add_circle</span>
-              <span>+ Tạo bộ từ mới</span>
+              <span>{bi("Create New Deck", "Tạo bộ từ mới")}</span>
             </button>
           </div>
         </div>
 
-        {/* Quick Metric Row (Wise Balance Pill Style) */}
+        {/* Quick Metric Row */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="p-5 rounded-2xl bg-surface-card shadow-sm flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-label-sm font-label-sm text-text-muted uppercase tracking-wider">
-                Tổng số thẻ
+                {bi("Total Cards", "Tổng số thẻ")}
               </span>
               <span className="w-8 h-8 rounded-full bg-surface-subtle flex items-center justify-center text-accent-forest">
                 <span className="material-symbols-outlined text-[18px]">style</span>
@@ -227,18 +244,20 @@ function DecksPageContent() {
               <span className="font-stat-counter text-stat-counter text-accent-forest tabular-nums">
                 {totalCardsCount || 14}
               </span>
-              <span className="text-label-md font-label-md text-text-muted ml-1.5">từ vựng</span>
+              <span className="text-label-md font-label-md text-text-muted ml-1.5">
+                {bi("words", "từ vựng")}
+              </span>
             </div>
             <div className="mt-2 text-label-sm font-label-sm text-primary flex items-center gap-1 font-semibold">
               <span className="material-symbols-outlined text-[14px]">trending_up</span>{" "}
-              {decks.length || 4} bộ từ đang kích hoạt
+              {bi(`${decks.length || 4} active decks`, `${decks.length || 4} bộ từ đang kích hoạt`)}
             </div>
           </div>
 
           <div className="p-5 rounded-2xl bg-surface-card shadow-sm flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-label-sm font-label-sm text-text-muted uppercase tracking-wider">
-                Cần ôn tập ngay
+                {bi("Due for Review", "Cần ôn tập ngay")}
               </span>
               <span className="w-8 h-8 rounded-full bg-error-container flex items-center justify-center text-error">
                 <span className="material-symbols-outlined text-[18px]">notification_important</span>
@@ -248,17 +267,20 @@ function DecksPageContent() {
               <span className="font-stat-counter text-stat-counter text-error tabular-nums">
                 {dueCardsCount || 14}
               </span>
-              <span className="text-label-md font-label-md text-text-muted ml-1.5">đến hạn</span>
+              <span className="text-label-md font-label-md text-text-muted ml-1.5">
+                {bi("due", "đến hạn")}
+              </span>
             </div>
             <div className="mt-2 text-label-sm font-label-sm text-error flex items-center gap-1 font-semibold">
-              <span className="material-symbols-outlined text-[14px]">schedule</span> 100% cần kích hoạt trí nhớ
+              <span className="material-symbols-outlined text-[14px]">schedule</span>{" "}
+              {bi("100% ready for recall", "100% cần kích hoạt trí nhớ")}
             </div>
           </div>
 
           <div className="p-5 rounded-2xl bg-surface-card shadow-sm flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-label-sm font-label-sm text-text-muted uppercase tracking-wider">
-                Đã làm chủ (Mastered)
+                {bi("Mastered", "Đã làm chủ (Mastered)")}
               </span>
               <span className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center text-primary">
                 <span className="material-symbols-outlined text-[18px]">verified</span>
@@ -268,17 +290,20 @@ function DecksPageContent() {
               <span className="font-stat-counter text-stat-counter text-accent-forest tabular-nums">
                 {masteredCardsCount || 1}
               </span>
-              <span className="text-label-md font-label-md text-text-muted ml-1.5">thuộc sâu</span>
+              <span className="text-label-md font-label-md text-text-muted ml-1.5">
+                {bi("deep recall", "thuộc sâu")}
+              </span>
             </div>
             <div className="mt-2 text-label-sm font-label-sm text-text-muted flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-primary-container" /> Tỷ lệ ghi nhớ dài hạn
+              <span className="w-2 h-2 rounded-full bg-primary-container" />{" "}
+              {bi("Long-term retention rate", "Tỷ lệ ghi nhớ dài hạn")}
             </div>
           </div>
 
           <div className="p-5 rounded-2xl bg-accent-forest text-on-primary shadow-sm flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-label-sm font-label-sm text-primary-container uppercase tracking-wider">
-                Chuỗi kỷ luật
+                {bi("Study Streak", "Chuỗi kỷ luật")}
               </span>
               <span className="w-8 h-8 rounded-full bg-accent-forest/50 border border-primary-container/20 flex items-center justify-center text-primary-container">
                 <span className="material-symbols-outlined text-[18px]">local_fire_department</span>
@@ -288,10 +313,13 @@ function DecksPageContent() {
               <span className="font-stat-counter text-stat-counter text-primary-container tabular-nums">
                 {displayStreak}
               </span>
-              <span className="text-body-sm font-body-sm text-on-primary/80">ngày liên tiếp</span>
+              <span className="text-body-sm font-body-sm text-on-primary/80">
+                {bi("days in a row", "ngày liên tiếp")}
+              </span>
             </div>
             <div className="mt-2 text-label-sm font-label-sm text-accent-electric flex items-center gap-1">
-              <span className="material-symbols-outlined text-[14px]">bolt</span> +250 XP kiếm thêm hôm nay
+              <span className="material-symbols-outlined text-[14px]">bolt</span>{" "}
+              {bi("+250 XP earned today", "+250 XP kiếm thêm hôm nay")}
             </div>
           </div>
         </div>
@@ -311,7 +339,8 @@ function DecksPageContent() {
                   {selectedDeck.name}
                 </h2>
                 <p className="font-body-sm text-body-sm text-text-muted mt-0.5">
-                  {selectedDeck.description || "Danh sách các từ vựng và cấp độ ghi nhớ trong bộ này."}
+                  {selectedDeck.description ||
+                    bi("Vocabulary list and memory levels in this deck.", "Danh sách các từ vựng và cấp độ ghi nhớ trong bộ này.")}
                 </p>
               </div>
 
@@ -321,14 +350,14 @@ function DecksPageContent() {
                   className="px-5 py-2.5 rounded-full bg-primary-container hover:bg-accent-electric text-accent-forest font-label-lg font-bold transition-all shadow-xs flex items-center gap-2 cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-[18px]">add</span>
-                  <span>Thêm từ</span>
+                  <span>{bi("Add Word", "Thêm từ")}</span>
                 </button>
                 <button
                   onClick={() => setShowSmartImportModal(true)}
                   className="px-5 py-2.5 rounded-full bg-surface-subtle hover:bg-surface-variant text-accent-forest font-label-lg font-bold transition-all flex items-center gap-2 cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-[18px]">upload</span>
-                  <span>Nhập CSV</span>
+                  <span>{bi("Import CSV", "Nhập CSV")}</span>
                 </button>
                 <button
                   onClick={() => {
@@ -338,7 +367,7 @@ function DecksPageContent() {
                   className="px-6 py-2.5 rounded-full bg-accent-forest hover:bg-accent-forest/90 text-primary-container font-label-lg font-bold transition-all flex items-center gap-2 cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-[18px]">play_arrow</span>
-                  <span>Ôn tập bộ này</span>
+                  <span>{bi("Review Deck", "Ôn tập bộ này")}</span>
                 </button>
               </div>
             </div>
@@ -359,7 +388,12 @@ function DecksPageContent() {
               }}
               onBulkResetSrs={(cardIds) => {
                 bulkResetCardsSrs(selectedDeck.id, cardIds);
-                showToast(`Đã reset tiến độ SRS cho ${cardIds.length} từ!`);
+                showToast(
+                  bi(
+                    `Reset SRS progress for ${cardIds.length} words!`,
+                    `Đã reset tiến độ SRS cho ${cardIds.length} từ!`
+                  )
+                );
               }}
               onAddSingleWord={() => setShowAddModal(true)}
               onOpenBulkImport={() => setShowSmartImportModal(true)}
@@ -370,7 +404,7 @@ function DecksPageContent() {
           </section>
         )}
 
-        {/* SECTION 1: LỘ TRÌNH HỌC TẬP CHUẨN HÓA */}
+        {/* SECTION 1: STANDARDIZED LEARNING ROADMAPS */}
         <section className="space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
@@ -379,15 +413,21 @@ function DecksPageContent() {
               </div>
               <div>
                 <h2 className="font-headline-md text-headline-md font-bold text-accent-forest">
-                  Lộ trình học tập chuẩn hóa
+                  {bi("Standardized Learning Roadmaps", "Lộ trình học tập chuẩn hóa")}
                 </h2>
                 <p className="font-body-sm text-body-sm text-text-muted">
-                  Các bộ giáo trình kiểm chứng theo khung tham chiếu châu Âu (CEFR)
+                  {bi(
+                    "Verified curricula structured by the Common European Framework (CEFR)",
+                    "Các bộ giáo trình kiểm chứng theo khung tham chiếu châu Âu (CEFR)"
+                  )}
                 </p>
               </div>
             </div>
             <span className="text-label-sm font-label-sm px-3 py-1 rounded-full bg-surface-subtle text-accent-forest font-semibold self-start sm:self-auto">
-              {displayStandardDecks.length} bộ giáo trình đang kích hoạt
+              {bi(
+                `${displayStandardDecks.length} active curricula`,
+                `${displayStandardDecks.length} bộ giáo trình đang kích hoạt`
+              )}
             </span>
           </div>
 
@@ -414,12 +454,14 @@ function DecksPageContent() {
                         </span>
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-error-container text-error font-label-sm text-label-sm font-bold">
                           <span className="material-symbols-outlined text-[14px]">schedule</span>
-                          {dueWords > 0 ? `${dueWords} từ đến hạn` : "Đã hoàn thành"}
+                          {dueWords > 0
+                            ? bi(`${dueWords} words due`, `${dueWords} từ đến hạn`)
+                            : bi("Completed", "Đã hoàn thành")}
                         </span>
                       </div>
                       <button
                         onClick={() => router.push(`/decks?deckId=${deck.id}`)}
-                        aria-label="Tùy chọn bộ từ"
+                        aria-label={bi("Deck options", "Tùy chọn bộ từ")}
                         className="w-8 h-8 rounded-full text-text-muted hover:text-accent-forest hover:bg-surface-subtle flex items-center justify-center transition-colors cursor-pointer"
                         type="button"
                       >
@@ -433,16 +475,17 @@ function DecksPageContent() {
                         {deck.name}
                       </h3>
                       <p className="font-body-sm text-body-sm text-text-muted mt-1 line-clamp-2">
-                        {deck.description || "Bộ từ vựng cốt lõi thường xuất hiện nhất trong các đề thi và đời sống."}
+                        {deck.description ||
+                          bi("Core high-frequency vocabulary for exams and everyday communication.", "Bộ từ vựng cốt lõi thường xuất hiện nhất trong các đề thi và đời sống.")}
                       </p>
                     </div>
 
-                    {/* Wise Spaced Repetition Progress Bar */}
+                    {/* Progress Bar */}
                     <div className="space-y-2 pt-2">
                       <div className="flex justify-between items-center text-label-sm font-label-sm">
-                        <span className="text-text-muted">Tiến độ tổng thể</span>
+                        <span className="text-text-muted">{bi("Overall progress", "Tiến độ tổng thể")}</span>
                         <span className="font-bold text-accent-forest">
-                          {progressPercent}% ({masteredWords}/{totalWords} từ)
+                          {progressPercent}% ({masteredWords}/{totalWords} {bi("words", "từ")})
                         </span>
                       </div>
                       <div className="w-full h-2.5 rounded-full bg-surface-subtle overflow-hidden flex">
@@ -464,19 +507,25 @@ function DecksPageContent() {
                     {/* Breakdown Matrix */}
                     <div className="grid grid-cols-3 gap-2 py-3 px-3.5 rounded-xl bg-surface-subtle text-center">
                       <div>
-                        <span className="block text-label-sm font-label-sm text-text-muted uppercase">Mới</span>
+                        <span className="block text-label-sm font-label-sm text-text-muted uppercase">
+                          {bi("New", "Mới")}
+                        </span>
                         <span className="font-headline-sm text-headline-sm font-bold text-accent-forest tabular-nums">
                           {newWords}
                         </span>
                       </div>
                       <div className="border-x border-hairline-border">
-                        <span className="block text-label-sm font-label-sm text-text-muted uppercase">Đang học</span>
+                        <span className="block text-label-sm font-label-sm text-text-muted uppercase">
+                          {bi("Learning", "Đang học")}
+                        </span>
                         <span className="font-headline-sm text-headline-sm font-bold text-primary tabular-nums">
                           {learningWords}
                         </span>
                       </div>
                       <div>
-                        <span className="block text-label-sm font-label-sm text-text-muted uppercase">Đã thuộc</span>
+                        <span className="block text-label-sm font-label-sm text-text-muted uppercase">
+                          {bi("Mastered", "Đã thuộc")}
+                        </span>
                         <span className="font-headline-sm text-headline-sm font-bold text-tertiary tabular-nums">
                           {masteredWords}
                         </span>
@@ -495,7 +544,9 @@ function DecksPageContent() {
                       type="button"
                     >
                       <span className="material-symbols-outlined text-[20px]">play_arrow</span>
-                      <span>Ôn tập bộ này ({totalWords} từ)</span>
+                      <span>
+                        {bi(`Review Deck (${totalWords} words)`, `Ôn tập bộ này (${totalWords} từ)`)}
+                      </span>
                     </button>
                     <button
                       onClick={() => router.push(`/decks?deckId=${deck.id}`)}
@@ -503,7 +554,7 @@ function DecksPageContent() {
                       type="button"
                     >
                       <span className="material-symbols-outlined text-[18px]">format_list_bulleted</span>
-                      <span>Xem danh sách từ</span>
+                      <span>{bi("View Word List", "Xem danh sách từ")}</span>
                     </button>
                   </div>
                 </div>
@@ -512,7 +563,7 @@ function DecksPageContent() {
           </div>
         </section>
 
-        {/* SECTION 2: BỘ TỪ VỰNG CÁ NHÂN */}
+        {/* SECTION 2: PERSONAL DECKS */}
         <section className="space-y-6 pt-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
@@ -521,10 +572,13 @@ function DecksPageContent() {
               </div>
               <div>
                 <h2 className="font-headline-md text-headline-md font-bold text-accent-forest">
-                  Bộ từ vựng cá nhân
+                  {bi("Personal Vocabulary Decks", "Bộ từ vựng cá nhân")}
                 </h2>
                 <p className="font-body-sm text-body-sm text-text-muted">
-                  Các bộ từ tự tạo, lưu trữ từ tiện ích Chrome và lưu từ phụ đề song ngữ
+                  {bi(
+                    "Custom decks created by you or saved from reading articles and YouTube subtitles",
+                    "Các bộ từ tự tạo, lưu trữ từ tiện ích Chrome và lưu từ phụ đề song ngữ"
+                  )}
                 </p>
               </div>
             </div>
@@ -549,16 +603,18 @@ function DecksPageContent() {
                     <div className="flex items-start justify-between">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="px-2.5 py-1 rounded-full bg-surface-subtle text-accent-forest font-label-sm text-label-sm font-bold uppercase tracking-wide">
-                          {deck.level || "Tự chọn"}
+                          {deck.level || bi("Custom", "Tự chọn")}
                         </span>
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-error-container text-error font-label-sm text-label-sm font-bold">
                           <span className="material-symbols-outlined text-[14px]">schedule</span>
-                          {dueWords > 0 ? `${dueWords} từ đến hạn` : "Sẵn sàng"}
+                          {dueWords > 0
+                            ? bi(`${dueWords} words due`, `${dueWords} từ đến hạn`)
+                            : bi("Ready", "Sẵn sàng")}
                         </span>
                       </div>
                       <button
                         onClick={() => router.push(`/decks?deckId=${deck.id}`)}
-                        aria-label="Tùy chọn bộ từ"
+                        aria-label={bi("Deck options", "Tùy chọn bộ từ")}
                         className="w-8 h-8 rounded-full text-text-muted hover:text-accent-forest hover:bg-surface-subtle flex items-center justify-center transition-colors cursor-pointer"
                         type="button"
                       >
@@ -579,15 +635,16 @@ function DecksPageContent() {
                         </span>
                       </div>
                       <p className="font-body-sm text-body-sm text-text-muted mt-1 line-clamp-2">
-                        {deck.description || "Các từ vựng lưu trữ nhanh khi đọc báo song ngữ và xem video YouTube có phụ đề."}
+                        {deck.description ||
+                          bi("Words saved quickly while reading articles and watching captioned videos.", "Các từ vựng lưu trữ nhanh khi đọc báo song ngữ và xem video YouTube có phụ đề.")}
                       </p>
                     </div>
 
                     <div className="space-y-2 pt-2">
                       <div className="flex justify-between items-center text-label-sm font-label-sm">
-                        <span className="text-text-muted">Tiến độ tổng thể</span>
+                        <span className="text-text-muted">{bi("Overall progress", "Tiến độ tổng thể")}</span>
                         <span className="font-bold text-accent-forest">
-                          {progressPercent}% ({masteredWords}/{totalWords} từ)
+                          {progressPercent}% ({masteredWords}/{totalWords} {bi("words", "từ")})
                         </span>
                       </div>
                       <div className="w-full h-2.5 rounded-full bg-surface-subtle overflow-hidden flex">
@@ -604,19 +661,25 @@ function DecksPageContent() {
 
                     <div className="grid grid-cols-3 gap-2 py-3 px-3.5 rounded-xl bg-surface-subtle text-center">
                       <div>
-                        <span className="block text-label-sm font-label-sm text-text-muted uppercase">Mới</span>
+                        <span className="block text-label-sm font-label-sm text-text-muted uppercase">
+                          {bi("New", "Mới")}
+                        </span>
                         <span className="font-headline-sm text-headline-sm font-bold text-accent-forest tabular-nums">
                           {newWords}
                         </span>
                       </div>
                       <div className="border-x border-hairline-border">
-                        <span className="block text-label-sm font-label-sm text-text-muted uppercase">Đang học</span>
+                        <span className="block text-label-sm font-label-sm text-text-muted uppercase">
+                          {bi("Learning", "Đang học")}
+                        </span>
                         <span className="font-headline-sm text-headline-sm font-bold text-primary tabular-nums">
                           {learningWords}
                         </span>
                       </div>
                       <div>
-                        <span className="block text-label-sm font-label-sm text-text-muted uppercase">Đã thuộc</span>
+                        <span className="block text-label-sm font-label-sm text-text-muted uppercase">
+                          {bi("Mastered", "Đã thuộc")}
+                        </span>
                         <span className="font-headline-sm text-headline-sm font-bold text-tertiary tabular-nums">
                           {masteredWords}
                         </span>
@@ -634,7 +697,9 @@ function DecksPageContent() {
                       type="button"
                     >
                       <span className="material-symbols-outlined text-[20px]">play_arrow</span>
-                      <span>Ôn tập bộ này ({totalWords} từ)</span>
+                      <span>
+                        {bi(`Review Deck (${totalWords} words)`, `Ôn tập bộ này (${totalWords} từ)`)}
+                      </span>
                     </button>
                     <button
                       onClick={() => router.push(`/decks?deckId=${deck.id}`)}
@@ -642,14 +707,14 @@ function DecksPageContent() {
                       type="button"
                     >
                       <span className="material-symbols-outlined text-[18px]">format_list_bulleted</span>
-                      <span>Xem danh sách từ</span>
+                      <span>{bi("View Word List", "Xem danh sách từ")}</span>
                     </button>
                   </div>
                 </div>
               );
             })}
 
-            {/* Add New Blank Deck Tile (Wise Action Card Style) */}
+            {/* Add New Blank Deck Tile */}
             <div
               onClick={() => setShowCreateDeckModal(true)}
               className="rounded-2xl p-8 bg-surface-card/60 border-2 border-dashed border-hairline-border flex flex-col items-center justify-center text-center hover:border-primary hover:bg-surface-card transition-all cursor-pointer group"
@@ -658,29 +723,39 @@ function DecksPageContent() {
                 <span className="material-symbols-outlined text-[28px]">add</span>
               </div>
               <h3 className="font-headline-sm text-headline-sm font-bold text-accent-forest">
-                Tạo thêm bộ từ vựng mới
+                {bi("Create a New Deck", "Tạo thêm bộ từ vựng mới")}
               </h3>
               <p className="font-body-sm text-body-sm text-text-muted mt-2 max-w-xs">
-                Tùy biến nhãn dán, từ điển định dạng chuẩn Cambridge hoặc tải danh sách thẻ từ file CSV.
+                {bi(
+                  "Customize tags, organize Cambridge-style entries, or bulk import cards from CSV/Excel.",
+                  "Tùy biến nhãn dán, từ điển định dạng chuẩn Cambridge hoặc tải danh sách thẻ từ file CSV."
+                )}
               </p>
               <span className="mt-4 px-4 py-2 rounded-full bg-surface-card group-hover:bg-accent-forest group-hover:text-primary-container text-accent-forest font-label-md text-label-md font-bold transition-all shadow-sm">
-                Bắt đầu tạo ngay
+                {bi("Start Creating", "Bắt đầu tạo ngay")}
               </span>
             </div>
           </div>
         </section>
 
-        {/* Global Study Drill Banner (Wise Large Green CTA Block) */}
+        {/* Global Study Drill Banner */}
         <div className="rounded-3xl bg-primary-container p-8 md:p-12 text-accent-forest shadow-sm relative overflow-hidden">
           <div className="max-w-2xl space-y-4 relative z-10">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent-forest text-primary-container font-label-sm text-label-sm font-bold uppercase tracking-wider">
-              <span className="material-symbols-outlined text-[16px]">bolt</span> Phiên học thần tốc
+              <span className="material-symbols-outlined text-[16px]">bolt</span>{" "}
+              {bi("Rapid Review Session", "Phiên học thần tốc")}
             </span>
             <h2 className="font-display-lg text-display-lg-mobile md:text-display-lg font-extrabold tracking-tight">
-              Ôn tập toàn bộ {dueCardsCount || 14} từ đến hạn ngay hôm nay
+              {bi(
+                `Review all ${dueCardsCount || 14} words due today`,
+                `Ôn tập toàn bộ ${dueCardsCount || 14} từ đến hạn ngay hôm nay`
+              )}
             </h2>
             <p className="font-body-lg text-body-md md:text-body-lg font-medium text-accent-forest/90">
-              Chỉ mất khoảng 4 phút. Ôn ngắt quãng giúp não bộ chuyển từ vựng ngắn hạn vào vùng trí nhớ vĩnh viễn với tỷ lệ quên dưới 5%.
+              {bi(
+                "Takes only ~4 minutes. Spaced repetition moves short-term vocabulary into permanent memory with under 5% forgetting rate.",
+                "Chỉ mất khoảng 4 phút. Ôn ngắt quãng giúp não bộ chuyển từ vựng ngắn hạn vào vùng trí nhớ vĩnh viễn với tỷ lệ quên dưới 5%."
+              )}
             </p>
             <div className="pt-3 flex flex-wrap items-center gap-4">
               <Link
@@ -688,10 +763,15 @@ function DecksPageContent() {
                 className="px-8 py-4 rounded-full bg-accent-forest hover:bg-accent-forest/90 text-primary-container font-headline-sm text-label-lg font-bold shadow-md transition-all active:scale-[0.98] flex items-center gap-2"
               >
                 <span className="material-symbols-outlined text-[24px]">speed</span>
-                <span>Bắt đầu phiên học toàn diện ({dueCardsCount || 14} từ)</span>
+                <span>
+                  {bi(
+                    `Start Full Review (${dueCardsCount || 14} words)`,
+                    `Bắt đầu phiên học toàn diện (${dueCardsCount || 14} từ)`
+                  )}
+                </span>
               </Link>
               <span className="text-label-md font-label-md text-accent-forest/80 font-semibold">
-                Thời lượng ước tính: ~4 phút
+                {bi("Estimated time: ~4 min", "Thời lượng ước tính: ~4 phút")}
               </span>
             </div>
           </div>
@@ -721,7 +801,7 @@ function DecksPageContent() {
                   <span className="material-symbols-outlined text-[20px]">folder_special</span>
                 </div>
                 <h3 className="font-headline-sm text-headline-sm font-bold text-accent-forest">
-                  Tạo bộ từ vựng mới
+                  {bi("Create New Vocabulary Deck", "Tạo bộ từ vựng mới")}
                 </h3>
               </div>
               <button
@@ -735,12 +815,12 @@ function DecksPageContent() {
             <form onSubmit={handleCreateDeckSubmit} className="space-y-4">
               <div>
                 <label className="block text-label-sm font-bold text-accent-forest mb-1">
-                  Tên bộ từ *
+                  {bi("Deck Name *", "Tên bộ từ *")}
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="Ví dụ: Phrasal Verbs C2..."
+                  placeholder={bi("e.g., Phrasal Verbs C2...", "Ví dụ: Phrasal Verbs C2...")}
                   value={newDeckName}
                   onChange={(e) => setNewDeckName(e.target.value)}
                   className="w-full px-4 py-2.5 rounded-xl bg-surface-canvas border border-hairline-border focus:ring-2 focus:ring-accent-forest outline-none text-body-sm text-on-surface"
@@ -750,7 +830,7 @@ function DecksPageContent() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-label-sm font-bold text-accent-forest mb-1">
-                    Cấp độ CEFR
+                    {bi("CEFR Level", "Cấp độ CEFR")}
                   </label>
                   <select
                     value={newDeckLevel}
@@ -766,11 +846,11 @@ function DecksPageContent() {
                 </div>
                 <div>
                   <label className="block text-label-sm font-bold text-accent-forest mb-1">
-                    Nhãn dán (Tag)
+                    {bi("Tag", "Nhãn dán (Tag)")}
                   </label>
                   <input
                     type="text"
-                    placeholder="Cá nhân, Youtube,..."
+                    placeholder={bi("Personal, YouTube...", "Cá nhân, Youtube,...")}
                     value={newDeckTag}
                     onChange={(e) => setNewDeckTag(e.target.value)}
                     className="w-full px-4 py-2.5 rounded-xl bg-surface-canvas border border-hairline-border focus:ring-2 focus:ring-accent-forest outline-none text-body-sm text-on-surface"
@@ -780,11 +860,11 @@ function DecksPageContent() {
 
               <div>
                 <label className="block text-label-sm font-bold text-accent-forest mb-1">
-                  Mô tả ngắn
+                  {bi("Short Description", "Mô tả ngắn")}
                 </label>
                 <textarea
                   rows={2}
-                  placeholder="Mục đích hoặc nguồn lưu trữ..."
+                  placeholder={bi("Learning goal or source...", "Mục đích hoặc nguồn lưu trữ...")}
                   value={newDeckDesc}
                   onChange={(e) => setNewDeckDesc(e.target.value)}
                   className="w-full px-4 py-2 rounded-xl bg-surface-canvas border border-hairline-border focus:ring-2 focus:ring-accent-forest outline-none text-body-sm text-on-surface resize-none"
@@ -797,13 +877,13 @@ function DecksPageContent() {
                   onClick={() => setShowCreateDeckModal(false)}
                   className="px-5 py-2.5 rounded-full bg-surface-subtle text-accent-forest font-label-md font-bold hover:bg-surface-variant transition-colors"
                 >
-                  Hủy
+                  {bi("Cancel", "Hủy")}
                 </button>
                 <button
                   type="submit"
                   className="px-6 py-2.5 rounded-full bg-primary-container text-accent-forest font-label-md font-bold hover:bg-accent-electric transition-colors"
                 >
-                  Tạo bộ từ
+                  {bi("Create Deck", "Tạo bộ từ")}
                 </button>
               </div>
             </form>
@@ -817,7 +897,7 @@ function DecksPageContent() {
           <div className="bg-surface-card rounded-3xl p-6 sm:p-8 max-w-lg w-full border border-hairline-border shadow-2xl space-y-4 animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-surface-subtle">
               <h3 className="font-headline-sm text-headline-sm font-bold text-accent-forest">
-                Thêm từ mới vào "{selectedDeck.name}"
+                {bi(`Add Word to "${selectedDeck.name}"`, `Thêm từ mới vào "${selectedDeck.name}"`)}
               </h3>
               <button
                 onClick={() => setShowAddModal(false)}
@@ -830,7 +910,9 @@ function DecksPageContent() {
             <form onSubmit={handleManualAddCard} className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-label-sm font-bold text-accent-forest mb-1">Từ vựng *</label>
+                  <label className="block text-label-sm font-bold text-accent-forest mb-1">
+                    {bi("Word *", "Từ vựng *")}
+                  </label>
                   <input
                     type="text"
                     required
@@ -841,7 +923,9 @@ function DecksPageContent() {
                   />
                 </div>
                 <div>
-                  <label className="block text-label-sm font-bold text-accent-forest mb-1">Phiên âm IPA</label>
+                  <label className="block text-label-sm font-bold text-accent-forest mb-1">
+                    {bi("IPA Pronunciation", "Phiên âm IPA")}
+                  </label>
                   <input
                     type="text"
                     placeholder="/juːˈbɪk.wɪ.təs/..."
@@ -853,11 +937,13 @@ function DecksPageContent() {
               </div>
 
               <div>
-                <label className="block text-label-sm font-bold text-accent-forest mb-1">Nghĩa tiếng Việt *</label>
+                <label className="block text-label-sm font-bold text-accent-forest mb-1">
+                  {bi("Meaning / Definition *", "Nghĩa tiếng Việt *")}
+                </label>
                 <input
                   type="text"
                   required
-                  placeholder="Có mặt ở khắp mọi nơi..."
+                  placeholder={bi("Present, appearing, or found everywhere...", "Có mặt ở khắp mọi nơi...")}
                   value={newMeaning}
                   onChange={(e) => setNewMeaning(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl bg-surface-canvas border border-hairline-border focus:ring-2 focus:ring-accent-forest outline-none text-body-sm"
@@ -866,22 +952,26 @@ function DecksPageContent() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-label-sm font-bold text-accent-forest mb-1">Từ loại</label>
+                  <label className="block text-label-sm font-bold text-accent-forest mb-1">
+                    {bi("Part of Speech", "Từ loại")}
+                  </label>
                   <select
                     value={newPos}
                     onChange={(e) => setNewPos(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl bg-surface-canvas border border-hairline-border focus:ring-2 focus:ring-accent-forest outline-none text-body-sm"
                   >
-                    <option value="noun">Danh từ (n)</option>
-                    <option value="verb">Động từ (v)</option>
-                    <option value="adj">Tính từ (adj)</option>
-                    <option value="adv">Trạng từ (adv)</option>
-                    <option value="phrasal">Cụm động từ</option>
-                    <option value="idiom">Thành ngữ</option>
+                    <option value="noun">{bi("Noun (n)", "Danh từ (n)")}</option>
+                    <option value="verb">{bi("Verb (v)", "Động từ (v)")}</option>
+                    <option value="adj">{bi("Adjective (adj)", "Tính từ (adj)")}</option>
+                    <option value="adv">{bi("Adverb (adv)", "Trạng từ (adv)")}</option>
+                    <option value="phrasal">{bi("Phrasal Verb", "Cụm động từ")}</option>
+                    <option value="idiom">{bi("Idiom", "Thành ngữ")}</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-label-sm font-bold text-accent-forest mb-1">Trình độ CEFR</label>
+                  <label className="block text-label-sm font-bold text-accent-forest mb-1">
+                    {bi("CEFR Level", "Trình độ CEFR")}
+                  </label>
                   <select
                     value={newCefr}
                     onChange={(e) => setNewCefr(e.target.value)}
@@ -898,7 +988,9 @@ function DecksPageContent() {
               </div>
 
               <div>
-                <label className="block text-label-sm font-bold text-accent-forest mb-1">Câu ví dụ (EN)</label>
+                <label className="block text-label-sm font-bold text-accent-forest mb-1">
+                  {bi("Example Sentence (EN)", "Câu ví dụ (EN)")}
+                </label>
                 <input
                   type="text"
                   placeholder="Smartphones have become ubiquitous..."
@@ -909,15 +1001,19 @@ function DecksPageContent() {
               </div>
 
               <div>
-                <label className="block text-label-sm font-bold text-accent-forest mb-1">Dịch nghĩa ví dụ (VI)</label>
+                <label className="block text-label-sm font-bold text-accent-forest mb-1">
+                  {bi("Example Translation / Notes", "Dịch nghĩa ví dụ (VI)")}
+                </label>
                 <input
                   type="text"
-                  placeholder="Điện thoại thông minh đã trở nên phổ biến khắp nơi..."
+                  placeholder={bi("Optional translation or personal note...", "Điện thoại thông minh đã trở nên phổ biến khắp nơi...")}
                   value={newExampleVi}
                   onChange={(e) => setNewExampleVi(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl bg-surface-canvas border border-hairline-border focus:ring-2 focus:ring-accent-forest outline-none text-body-sm"
                 />
               </div>
+
+              <WordImagePicker value={newImageUrl} onChange={setNewImageUrl} />
 
               <div className="pt-2 flex items-center justify-end gap-2">
                 <button
@@ -925,13 +1021,13 @@ function DecksPageContent() {
                   onClick={() => setShowAddModal(false)}
                   className="px-5 py-2.5 rounded-full bg-surface-subtle text-accent-forest font-label-md font-bold hover:bg-surface-variant transition-colors"
                 >
-                  Hủy
+                  {bi("Cancel", "Hủy")}
                 </button>
                 <button
                   type="submit"
                   className="px-6 py-2.5 rounded-full bg-primary-container text-accent-forest font-label-md font-bold hover:bg-accent-electric transition-colors"
                 >
-                  Lưu thẻ từ
+                  {bi("Save Word", "Lưu thẻ từ")}
                 </button>
               </div>
             </form>
@@ -949,7 +1045,7 @@ function DecksPageContent() {
           onSelectCardId={(id) => setEditingCardId(id)}
           onSaveCard={(cardId, updated) => {
             updateCardInDeck(selectedDeck.id, cardId, updated);
-            showToast(`Đã cập nhật từ vựng!`);
+            showToast(bi("Word updated!", "Đã cập nhật từ vựng!"));
             setEditingCardId(null);
           }}
         />
@@ -965,13 +1061,20 @@ function DecksPageContent() {
           onConfirm={() => {
             if (deleteConfirmWords.length === 1) {
               deleteCardFromDeck(selectedDeck.id, deleteConfirmWords[0].id);
-              showToast(`Đã xóa từ "${deleteConfirmWords[0].word}"!`);
+              showToast(
+                bi(
+                  `Deleted "${deleteConfirmWords[0].word}"!`,
+                  `Đã xóa từ "${deleteConfirmWords[0].word}"!`
+                )
+              );
             } else {
               bulkDeleteCardsFromDeck(
                 selectedDeck.id,
                 deleteConfirmWords.map((w) => w.id)
               );
-              showToast(`Đã xóa ${deleteConfirmWords.length} từ!`);
+              showToast(
+                bi(`Deleted ${deleteConfirmWords.length} words!`, `Đã xóa ${deleteConfirmWords.length} từ!`)
+              );
             }
             setDeleteConfirmWords([]);
           }}
@@ -984,6 +1087,7 @@ function DecksPageContent() {
           isOpen={true}
           onClose={() => setShowSmartImportModal(false)}
           deckName={selectedDeck.name}
+          existingCards={selectedDeck.cards}
           onImport={(importedCards, duplicateMode) => {
             return bulkImportCardsToDeck(selectedDeck.id, importedCards, duplicateMode);
           }}

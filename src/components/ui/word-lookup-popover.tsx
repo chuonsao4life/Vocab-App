@@ -4,6 +4,7 @@ import * as React from "react";
 import { Volume2, BookmarkPlus, Check, Sparkles, X } from "lucide-react";
 import { soundFX } from "@/lib/audio";
 import { useSrsSaver } from "@/lib/store/use-srs-saver";
+import { useI18n } from "@/lib/i18n";
 
 interface WordLookupPopoverProps {
   word: string;
@@ -44,6 +45,7 @@ export function WordLookupPopover({
   onClose,
   className,
 }: WordLookupPopoverProps) {
+  const { bi } = useI18n();
   const { saveWordToSrs } = useSrsSaver();
   const [isSaved, setIsSaved] = React.useState(false);
 
@@ -51,7 +53,7 @@ export function WordLookupPopover({
   const lookup = DICTIONARY_LOOKUP[cleanWord] || {
     ipa: `/${cleanWord}/`,
     pos: "vocab",
-    meaning: `nghĩa ngữ cảnh của từ "${word}"`,
+    meaning: bi(`Contextual meaning of "${word}"`, `nghĩa ngữ cảnh của từ "${word}"`),
   };
 
   const handleSave = () => {
@@ -77,7 +79,7 @@ export function WordLookupPopover({
           <button
             className="h-7 w-7 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 text-slate-500 hover:text-emerald-600 transition-colors flex items-center justify-center shadow-2xs"
             onClick={() => soundFX.speak(cleanWord, "en-US")}
-            title="Nghe phát âm"
+            title={bi("Listen to pronunciation", "Nghe phát âm")}
           >
             <Volume2 className="h-3.5 w-3.5" />
           </button>
@@ -111,12 +113,12 @@ export function WordLookupPopover({
           {isSaved ? (
             <>
               <Check className="h-3.5 w-3.5 text-emerald-600" />
-              <span>Đã lưu vào SRS (Cấp 0)</span>
+              <span>{bi("Saved to SRS (Level 0)", "Đã lưu vào SRS (Cấp 0)")}</span>
             </>
           ) : (
             <>
               <BookmarkPlus className="h-3.5 w-3.5" />
-              <span>Lưu vào bộ từ SRS</span>
+              <span>{bi("Save to SRS Deck", "Lưu vào bộ từ SRS")}</span>
             </>
           )}
         </button>

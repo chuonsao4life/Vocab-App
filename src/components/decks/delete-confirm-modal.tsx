@@ -3,6 +3,7 @@
 import * as React from "react";
 import { AlertTriangle, Trash2, X } from "lucide-react";
 import { ModalPortal } from "@/components/ui/modal-portal";
+import { useI18n } from "@/lib/i18n";
 
 interface DeleteConfirmModalProps {
   isOpen: boolean;
@@ -19,6 +20,7 @@ export function DeleteConfirmModal({
   words,
   deckName,
 }: DeleteConfirmModalProps) {
+  const { bi } = useI18n();
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!isOpen) return;
@@ -56,10 +58,12 @@ export function DeleteConfirmModal({
           </div>
           <div className="space-y-1 pr-6">
             <h3 className="text-lg font-extrabold font-display text-slate-900 dark:text-white">
-              {isBulk ? `Xác nhận xóa ${words.length} từ vựng đã chọn?` : "Xác nhận xóa từ vựng?"}
+              {isBulk
+                ? bi(`Delete ${words.length} selected words?`, `Xác nhận xóa ${words.length} từ vựng đã chọn?`)
+                : bi("Delete this word?", "Xác nhận xóa từ vựng?")}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Thao tác này sẽ xóa vĩnh viễn khỏi bộ thẻ{" "}
+              {bi("This will permanently remove it from deck ", "Thao tác này sẽ xóa vĩnh viễn khỏi bộ thẻ ")}
               <strong className="text-slate-700 dark:text-slate-200">"{deckName}"</strong>.
             </p>
           </div>
@@ -69,7 +73,9 @@ export function DeleteConfirmModal({
         <div className="p-3.5 rounded-2xl bg-rose-50/50 dark:bg-rose-950/20 border border-rose-100 dark:border-rose-900/30 space-y-2">
           <div className="text-[11px] font-bold text-rose-800 dark:text-rose-300 uppercase tracking-wider flex items-center gap-1.5">
             <AlertTriangle className="h-3.5 w-3.5" />
-            <span>Dữ liệu sẽ bị xóa & mất toàn bộ tiến độ SRS:</span>
+            <span>
+              {bi("Data and all SRS progress will be lost:", "Dữ liệu sẽ bị xóa & mất toàn bộ tiến độ SRS:")}
+            </span>
           </div>
 
           <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1 divide-y divide-rose-100 dark:divide-rose-900/30">
@@ -85,14 +91,17 @@ export function DeleteConfirmModal({
             ))}
             {words.length > 6 && (
               <div className="pt-1.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400 text-center">
-                ...và {words.length - 6} từ vựng khác
+                {bi(`...and ${words.length - 6} more words`, `...và ${words.length - 6} từ vựng khác`)}
               </div>
             )}
           </div>
         </div>
 
         <p className="text-[11px] text-slate-400 leading-relaxed italic">
-          * Lưu ý: Thao tác này không thể hoàn tác sau khi đã xác nhận.
+          {bi(
+            "* Note: This action cannot be undone once confirmed.",
+            "* Lưu ý: Thao tác này không thể hoàn tác sau khi đã xác nhận."
+          )}
         </p>
 
         {/* Action Buttons */}
@@ -102,7 +111,7 @@ export function DeleteConfirmModal({
             onClick={onClose}
             className="btn-tactile-secondary py-2.5 px-4 text-xs font-semibold text-slate-600 dark:text-slate-300"
           >
-            Hủy bỏ (Esc)
+            {bi("Cancel (Esc)", "Hủy bỏ (Esc)")}
           </button>
           <button
             type="button"
@@ -113,7 +122,11 @@ export function DeleteConfirmModal({
             className="py-2.5 px-5 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow-md shadow-rose-600/20 active:translate-y-0.5 transition-all inline-flex items-center gap-1.5"
           >
             <Trash2 className="h-3.5 w-3.5" />
-            <span>{isBulk ? `Xóa vĩnh viễn ${words.length} từ` : "Xóa từ này"}</span>
+            <span>
+              {isBulk
+                ? bi(`Permanently delete ${words.length} words`, `Xóa vĩnh viễn ${words.length} từ`)
+                : bi("Delete Word", "Xóa từ này")}
+            </span>
           </button>
         </div>
       </div>

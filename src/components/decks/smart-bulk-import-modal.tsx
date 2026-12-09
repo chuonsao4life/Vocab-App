@@ -6,11 +6,19 @@ import {
   X,
   CheckCircle2,
   AlertCircle,
+  RefreshCw,
+  Copy,
+  Edit2,
+  Trash2,
+  Check,
+  RotateCcw,
 } from "lucide-react";
 import { CardItem } from "@/lib/store/use-game-store";
 import { stripHtmlTags } from "@/lib/importer/anki-excel-importer";
+import { findMatchingCardIndex } from "@/lib/importer/card-matching";
 import { ModalPortal } from "@/components/ui/modal-portal";
 import { CustomDropdown, DropdownOption } from "@/components/ui/custom-dropdown";
+import { useI18n, Locale } from "@/lib/i18n";
 
 const PRESET_OPTIONS: DropdownOption[] = [
   { value: "basic", label: "Cơ bản: Từ vựng → Nghĩa (2 cột)" },
@@ -39,6 +47,7 @@ interface SmartBulkImportModalProps {
   isOpen: boolean;
   onClose: () => void;
   deckName: string;
+  existingCards?: CardItem[];
   onImport: (
     cards: Array<Omit<CardItem, "id" | "deckId">>,
     duplicateMode: "skip" | "overwrite" | "keep_both"
@@ -49,11 +58,9 @@ export type PresetType = "basic" | "standard" | "pos_meaning" | "full" | "excel6
 export type DelimiterType = "tab" | "comma" | "semicolon" | "pipe" | "dash" | "custom";
 export type DuplicateMode = "skip" | "overwrite" | "keep_both";
 
-interface ParsedPreviewRow {
-  index: number;
+interface BasePreviewRow {
+  rowId: string;
   rawText: string;
-  isValid: boolean;
-  errorReason?: string;
   word: string;
   phoneticIpa: string;
   meaning: string;
@@ -62,12 +69,82 @@ interface ParsedPreviewRow {
   exampleVi: string;
 }
 
+interface ParsedPreviewRow extends BasePreviewRow {
+  index: number;
+  isValid: boolean;
+  isDuplicate: boolean;
+  errorReason?: string;
+}
+
+interface EditRowDraft {
+  word: string;
+  phoneticIpa: string;
+  partOfSpeech: string;
+  meaning: string;
+  exampleEn: string;
+  exampleVi: string;
+}
+
+function validatePreviewRow(
+  word: string,
+  meaning: string,
+  locale: Locale = "en"
+): { isValid: boolean; errorReason: string } {
+  const isVi = locale === "vi";
+  const cleanWord = word.trim();
+  const cleanMeaning = meaning.trim();
+  if (!cleanWord && !cleanMeaning) {
+    return { isValid: false, errorReason: isVi ? "Thiếu từ & nghĩa" : "Missing word & meaning" };
+  }
+  if (!cleanWord) {
+    return { isValid: false, errorReason: isVi ? "Thiếu từ vựng" : "Missing word" };
+  }
+  if (!cleanMeaning) {
+    return { isValid: false, errorReason: isVi ? "Thiếu nghĩa" : "Missing meaning" };
+  }
+  return { isValid: true, errorReason: "" };
+}
+
 export function SmartBulkImportModal({
   isOpen,
   onClose,
   deckName,
+  existingCards = [],
   onImport,
 }: SmartBulkImportModalProps) {
+  const { locale, bi } = useI18n();
+
+  const presetOptions: DropdownOption[] = React.useMemo(
+    () => [
+      { value: "basic", label: bi("Basic: Word → Meaning (2 cols)", "Cơ bản: Từ vựng → Nghĩa (2 cột)") },
+      { value: "standard", label: bi("Standard: Word → IPA → Meaning (3 cols)", "Tiêu chuẩn: Từ → IPA → Nghĩa (3 cột)") },
+      { value: "pos_meaning", label: bi("POS: Word → POS → Meaning (3 cols)", "Từ loại: Từ → Loại từ → Nghĩa (3 cột)") },
+      { value: "full", label: bi("Full: Word → POS → IPA → Meaning → Example (5 cols)", "Đầy đủ: Từ → Loại từ → IPA → Nghĩa → Ví dụ (5 cột)") },
+      { value: "excel6", label: bi("Excel 6-Col: Word → IPA → Meaning → POS → Example", "Excel 6 cột: Từ → IPA → Nghĩa → Loại từ → Ví dụ (5-6 cột)") },
+    ],
+    [bi]
+  );
+
+  const delimiterOptions: DropdownOption[] = React.useMemo(
+    () => [
+      { value: "tab", label: bi("Tab (Excel / Google Sheets)", "Tab (Excel / Google Sheets)") },
+      { value: "comma", label: bi("Comma (,)", "Dấu phẩy (,)") },
+      { value: "semicolon", label: bi("Semicolon (;)", "Chấm phẩy (;)") },
+      { value: "pipe", label: bi("Pipe (|)", "Gạch đứng (|)") },
+      { value: "dash", label: bi("Dash ( - )", "Gạch ngang ( - )") },
+      { value: "custom", label: bi("Custom...", "Tùy chỉnh...") },
+    ],
+    [bi]
+  );
+
+  const duplicateOptions: DropdownOption[] = React.useMemo(
+    () => [
+      { value: "skip", label: bi("Skip existing words", "Bỏ qua từ đã có") },
+      { value: "overwrite", label: bi("Overwrite existing words", "Ghi đè cập nhật từ cũ") },
+      { value: "keep_both", label: bi("Keep both (add duplicate)", "Vẫn thêm mới") },
+    ],
+    [bi]
+  );
   // 1. Compact 3 Configuration Dropdowns
   const [preset, setPreset] = React.useState<PresetType>("basic");
   const [delimiterType, setDelimiterType] = React.useState<DelimiterType>("comma");
@@ -77,6 +154,12 @@ export function SmartBulkImportModal({
   // Raw Input & Status Notice
   const [rawText, setRawText] = React.useState<string>("");
   const [statusNotice, setStatusNotice] = React.useState<string | null>(null);
+
+  // Editable Preview State
+  const [draftRows, setDraftRows] = React.useState<BasePreviewRow[]>([]);
+  const [hasManualPreviewChanges, setHasManualPreviewChanges] = React.useState<boolean>(false);
+  const [editingRowId, setEditingRowId] = React.useState<string | null>(null);
+  const [editDraft, setEditDraft] = React.useState<EditRowDraft | null>(null);
 
   // Compute effective delimiter string
   const actualDelimiter = React.useMemo(() => {
@@ -114,11 +197,11 @@ export function SmartBulkImportModal({
   }, [preset, delimiterType, actualDelimiter]);
 
   // Real-time Parser with strict delimiter splitting (NO spaces splitting, NO .filter(Boolean) on split columns)
-  const parsedRows: ParsedPreviewRow[] = React.useMemo(() => {
+  const rawParsedRows: BasePreviewRow[] = React.useMemo(() => {
     if (!rawText.trim()) return [];
 
     const lines = rawText.split(/\r?\n/);
-    const results: ParsedPreviewRow[] = [];
+    const results: BasePreviewRow[] = [];
     let lineIdx = 0;
 
     for (const rawLine of lines) {
@@ -239,26 +322,9 @@ export function SmartBulkImportModal({
         }
       }
 
-      // VALIDATION: Row is valid ONLY if both word and meaning exist at mapped indices
-      let isValid = true;
-      let errorReason = "";
-
-      if (!word && !meaning) {
-        isValid = false;
-        errorReason = "Thiếu từ & nghĩa";
-      } else if (!word) {
-        isValid = false;
-        errorReason = "Thiếu từ vựng";
-      } else if (!meaning) {
-        isValid = false;
-        errorReason = "Thiếu nghĩa";
-      }
-
       results.push({
-        index: lineIdx,
+        rowId: `row_${lineIdx}`,
         rawText: rawLine,
-        isValid,
-        errorReason,
         word,
         // No fake data fabrication! Leave unmapped fields empty
         phoneticIpa,
@@ -272,13 +338,150 @@ export function SmartBulkImportModal({
     return results;
   }, [rawText, actualDelimiter, preset]);
 
+  // Đồng bộ lại bản preview khi người dùng thay đổi dữ liệu thô, preset hoặc ký tự ngăn cách
+  React.useEffect(() => {
+    setDraftRows(rawParsedRows);
+    setEditingRowId(null);
+    setEditDraft(null);
+    setHasManualPreviewChanges(false);
+    setStatusNotice(null);
+  }, [rawParsedRows]);
+
+  // Tính toán lại STT, tính hợp lệ & trạng thái trùng lặp theo thời gian thực khi sửa/xóa trên Preview
+  const parsedRows: ParsedPreviewRow[] = React.useMemo(() => {
+    const seenValidCandidates: Array<{ word: string; partOfSpeech?: string }> = [];
+
+    return draftRows.map((row, idx) => {
+      const { isValid, errorReason } = validatePreviewRow(row.word, row.meaning, locale);
+      let isDuplicate = false;
+
+      if (isValid) {
+        const candidate = { word: row.word, partOfSpeech: row.partOfSpeech };
+        isDuplicate =
+          findMatchingCardIndex(existingCards, candidate) !== -1 ||
+          findMatchingCardIndex(seenValidCandidates, candidate) !== -1;
+        seenValidCandidates.push(candidate);
+      }
+
+      return {
+        ...row,
+        index: idx + 1,
+        isValid,
+        isDuplicate,
+        errorReason,
+      };
+    });
+  }, [draftRows, existingCards, locale]);
+
   const validRows = parsedRows.filter((r) => r.isValid);
   const errorRows = parsedRows.filter((r) => !r.isValid);
+  const duplicateRows = validRows.filter((r) => r.isDuplicate);
+
+  const handleStartEdit = (row: ParsedPreviewRow) => {
+    setEditingRowId(row.rowId);
+    setEditDraft({
+      word: row.word,
+      phoneticIpa: row.phoneticIpa,
+      partOfSpeech: row.partOfSpeech,
+      meaning: row.meaning,
+      exampleEn: row.exampleEn,
+      exampleVi: row.exampleVi,
+    });
+  };
+
+  const handleCancelEdit = () => {
+    setEditingRowId(null);
+    setEditDraft(null);
+  };
+
+  const handleSaveEdit = () => {
+    if (!editingRowId || !editDraft) return;
+    setDraftRows((prev) =>
+      prev.map((row) =>
+        row.rowId === editingRowId
+          ? {
+              ...row,
+              word: editDraft.word.trim(),
+              phoneticIpa: editDraft.phoneticIpa.trim(),
+              partOfSpeech: editDraft.partOfSpeech.trim(),
+              meaning: editDraft.meaning.trim(),
+              exampleEn: editDraft.exampleEn.trim(),
+              exampleVi: editDraft.exampleVi.trim(),
+            }
+          : row
+      )
+    );
+    setHasManualPreviewChanges(true);
+    setEditingRowId(null);
+    setEditDraft(null);
+  };
+
+  const handleEditKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      handleSaveEdit();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      handleCancelEdit();
+    }
+  };
+
+  const handleDeleteRow = (rowId: string) => {
+    setDraftRows((prev) => prev.filter((row) => row.rowId !== rowId));
+    if (editingRowId === rowId) {
+      setEditingRowId(null);
+      setEditDraft(null);
+    }
+    setHasManualPreviewChanges(true);
+  };
+
+  const handleDeleteErrorRows = () => {
+    const errorIds = new Set(errorRows.map((r) => r.rowId));
+    setDraftRows((prev) => prev.filter((row) => !errorIds.has(row.rowId)));
+    if (editingRowId && errorIds.has(editingRowId)) {
+      setEditingRowId(null);
+      setEditDraft(null);
+    }
+    setHasManualPreviewChanges(true);
+  };
+
+  const handleResetPreview = () => {
+    setDraftRows(rawParsedRows);
+    setEditingRowId(null);
+    setEditDraft(null);
+    setHasManualPreviewChanges(false);
+  };
 
   const handleExecuteImport = () => {
-    if (validRows.length === 0) return;
+    // Tự động áp dụng dòng đang sửa dở nếu người dùng bấm Import luôn
+    let effectiveRows = parsedRows;
+    if (editingRowId && editDraft) {
+      const updatedDrafts = draftRows.map((row) =>
+        row.rowId === editingRowId
+          ? {
+              ...row,
+              word: editDraft.word.trim(),
+              phoneticIpa: editDraft.phoneticIpa.trim(),
+              partOfSpeech: editDraft.partOfSpeech.trim(),
+              meaning: editDraft.meaning.trim(),
+              exampleEn: editDraft.exampleEn.trim(),
+              exampleVi: editDraft.exampleVi.trim(),
+            }
+          : row
+      );
+      setDraftRows(updatedDrafts);
+      setEditingRowId(null);
+      setEditDraft(null);
+      effectiveRows = updatedDrafts.map((row, idx) => {
+        const { isValid, errorReason } = validatePreviewRow(row.word, row.meaning, locale);
+        return { ...row, index: idx + 1, isValid, isDuplicate: false, errorReason };
+      });
+    }
 
-    const cardsPayload = validRows.map((r) => ({
+    const finalValidRows = effectiveRows.filter((r) => r.isValid);
+    if (finalValidRows.length === 0) return;
+
+    const cardsPayload = finalValidRows.map((r) => ({
       word: r.word,
       phoneticIpa: r.phoneticIpa || "",
       meaning: r.meaning,
@@ -290,8 +493,20 @@ export function SmartBulkImportModal({
     }));
 
     const result = onImport(cardsPayload, duplicateMode);
+    const summaryParts: string[] = [];
+    if (result.addedCount > 0)
+      summaryParts.push(bi(`added ${result.addedCount} new`, `thêm mới ${result.addedCount} từ`));
+    if (result.updatedCount > 0)
+      summaryParts.push(bi(`overwrote ${result.updatedCount}`, `ghi đè ${result.updatedCount} từ`));
+    if (result.skippedCount > 0)
+      summaryParts.push(
+        bi(`skipped ${result.skippedCount} duplicate`, `bỏ qua ${result.skippedCount} từ trùng`)
+      );
+
     setStatusNotice(
-      `Đã nạp thành công ${result.addedCount} từ mới, cập nhật ${result.updatedCount} từ vào bộ thẻ.`
+      summaryParts.length > 0
+        ? bi(`Import complete: ${summaryParts.join(", ")}.`, `Hoàn tất import: ${summaryParts.join(", ")}.`)
+        : bi("No changes were applied.", "Không có thay đổi nào được áp dụng.")
     );
 
     setTimeout(() => {
@@ -313,10 +528,11 @@ export function SmartBulkImportModal({
             </div>
             <div>
               <h2 className="text-xl font-extrabold font-display text-slate-900 dark:text-white flex items-center gap-2">
-                <span>Import từ vựng hàng loạt</span>
+                <span>{bi("Bulk Vocabulary Import", "Import từ vựng hàng loạt")}</span>
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Nhập danh sách từ nhanh vào bộ: <strong className="text-slate-700 dark:text-slate-200">"{deckName}"</strong>
+                {bi("Quickly import words into deck: ", "Nhập danh sách từ nhanh vào bộ: ")}
+                <strong className="text-slate-700 dark:text-slate-200">"{deckName}"</strong>
               </p>
             </div>
           </div>
@@ -337,25 +553,25 @@ export function SmartBulkImportModal({
           {/* Select 1: Column Preset */}
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-              Cấu trúc thứ tự cột
+              {bi("Column Structure", "Cấu trúc thứ tự cột")}
             </label>
             <CustomDropdown
               value={preset}
               onChange={(val) => setPreset(val as PresetType)}
-              options={PRESET_OPTIONS}
+              options={presetOptions}
             />
           </div>
 
           {/* Select 2: Delimiter */}
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-              Ký tự ngăn cách
+              {bi("Delimiter", "Ký tự ngăn cách")}
             </label>
             <div className="flex gap-2">
               <CustomDropdown
                 value={delimiterType}
                 onChange={(val) => setDelimiterType(val as DelimiterType)}
-                options={DELIMITER_OPTIONS}
+                options={delimiterOptions}
                 className="flex-1"
               />
 
@@ -364,7 +580,7 @@ export function SmartBulkImportModal({
                   type="text"
                   value={customDelimiter}
                   onChange={(e) => setCustomDelimiter(e.target.value)}
-                  placeholder="Ký tự..."
+                  placeholder={bi("Char...", "Ký tự...")}
                   className="w-24 h-10 px-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono text-center focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-2xs"
                 />
               )}
@@ -374,12 +590,12 @@ export function SmartBulkImportModal({
           {/* Select 3: Duplicate Handling */}
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-              Xử lý từ trùng lặp
+              {bi("Duplicate Handling", "Xử lý từ trùng lặp")}
             </label>
             <CustomDropdown
               value={duplicateMode}
               onChange={(val) => setDuplicateMode(val as DuplicateMode)}
-              options={DUPLICATE_OPTIONS}
+              options={duplicateOptions}
             />
           </div>
         </div>
@@ -389,9 +605,10 @@ export function SmartBulkImportModal({
         {/* ========================================================================= */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300">
-            <span>Dán dữ liệu thô vào đây:</span>
+            <span>{bi("Paste raw data here:", "Dán dữ liệu thô vào đây:")}</span>
             <span className="text-[11px] text-slate-400 font-normal">
-              Hỗ trợ phím tắt <kbd className="bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded font-mono">Ctrl + V</kbd>
+              {bi("Supports ", "Hỗ trợ phím tắt ")}
+              <kbd className="bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded font-mono">Ctrl + V</kbd>
             </span>
           </div>
           <textarea
@@ -406,96 +623,299 @@ export function SmartBulkImportModal({
         {/* 3.2 REAL-TIME LIVE PREVIEW TABLE (FIXED HEIGHT & 2-WAY SCROLL) */}
         {/* ========================================================================= */}
         <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs font-semibold">
-            <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-bold border border-emerald-200 dark:border-emerald-800">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                {validRows.length} từ hợp lệ
+                {bi(`${validRows.length} valid`, `${validRows.length} từ hợp lệ`)}
               </span>
+
+              {duplicateRows.length > 0 && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold border border-amber-200 dark:border-amber-800">
+                  <RefreshCw className="h-3.5 w-3.5 text-amber-600" />
+                  {bi(`${duplicateRows.length} duplicate`, `${duplicateRows.length} từ trùng`)} (
+                  {duplicateMode === "overwrite"
+                    ? bi("will overwrite", "sẽ ghi đè")
+                    : duplicateMode === "skip"
+                    ? bi("will skip", "sẽ bỏ qua")
+                    : bi("add new", "thêm mới")}
+                  )
+                </span>
+              )}
 
               {errorRows.length > 0 && (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 font-bold border border-rose-200 dark:border-rose-800">
                   <AlertCircle className="h-3.5 w-3.5 text-rose-600" />
-                  {errorRows.length} dòng lỗi
+                  {bi(`${errorRows.length} invalid`, `${errorRows.length} dòng lỗi`)}
                 </span>
               )}
             </div>
-            <span className="text-[11px] text-slate-400">Xem trước kết quả trước khi nạp</span>
+
+            <div className="flex items-center gap-2">
+              {errorRows.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleDeleteErrorRows}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/70 border border-rose-200 dark:border-rose-800/60 transition-colors"
+                  title={bi("Remove all invalid rows from preview", "Xóa tất cả các dòng bị lỗi khỏi bảng xem trước")}
+                >
+                  <Trash2 className="h-3 w-3" />
+                  <span>{bi("Remove invalid", "Xóa dòng lỗi")}</span>
+                </button>
+              )}
+
+              {hasManualPreviewChanges && (
+                <button
+                  type="button"
+                  onClick={handleResetPreview}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors"
+                  title={bi("Restore preview from original raw text", "Khôi phục bảng xem trước từ dữ liệu thô ban đầu")}
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  <span>{bi("Reset preview", "Khôi phục gốc")}</span>
+                </button>
+              )}
+
+              {!hasManualPreviewChanges && errorRows.length === 0 && (
+                <span className="text-[11px] text-slate-400 font-normal">
+                  {bi("Double-click any row to quick edit", "Nhấp đúp vào dòng để sửa nhanh")}
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="h-56 min-h-[224px] max-h-[224px] w-full overflow-auto border border-slate-200 dark:border-slate-800 rounded-xl relative bg-white dark:bg-[#121826]">
             {parsedRows.length > 0 ? (
-              <table className="min-w-[750px] w-full text-left border-collapse text-xs">
+              <table className="min-w-[840px] w-full text-left border-collapse text-xs">
                 <thead className="sticky top-0 bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-400 z-10 shadow-xs border-b border-slate-200 dark:border-slate-800 font-semibold text-[11px]">
                   <tr>
                     <th className="py-2.5 px-3 w-12 whitespace-nowrap">#</th>
-                    <th className="py-2.5 px-3 whitespace-nowrap min-w-[140px]">Từ vựng</th>
-                    <th className="py-2.5 px-3 whitespace-nowrap min-w-[120px]">Phiên âm</th>
-                    <th className="py-2.5 px-3 whitespace-nowrap min-w-[100px]">Loại từ</th>
-                    <th className="py-2.5 px-4 whitespace-nowrap min-w-[200px]">Nghĩa tiếng Việt</th>
-                    <th className="py-2.5 px-4 whitespace-nowrap min-w-[180px]">Câu ví dụ</th>
-                    <th className="py-2.5 px-3 whitespace-nowrap min-w-[120px]">Trạng thái</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap min-w-[140px]">{bi("Word", "Từ vựng")}</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap min-w-[120px]">{bi("IPA", "Phiên âm")}</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap min-w-[90px]">{bi("POS", "Loại từ")}</th>
+                    <th className="py-2.5 px-4 whitespace-nowrap min-w-[200px]">{bi("Meaning", "Nghĩa tiếng Việt")}</th>
+                    <th className="py-2.5 px-4 whitespace-nowrap min-w-[180px]">{bi("Example", "Câu ví dụ")}</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap min-w-[125px]">{bi("Status", "Trạng thái")}</th>
+                    <th className="py-2.5 px-3 w-20 text-right whitespace-nowrap">{bi("Actions", "Thao tác")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-[#121826]">
-                  {parsedRows.map((row) => (
-                    <tr
-                      key={row.index}
-                      className={
-                        row.isValid
-                          ? "hover:bg-slate-50 dark:hover:bg-slate-900/60 transition-colors"
-                          : "bg-rose-50/50 dark:bg-rose-950/20 text-rose-700 dark:text-rose-400"
-                      }
-                    >
-                      <td className="py-2.5 px-3 font-mono text-[11px] text-slate-400 whitespace-nowrap">
-                        {row.index}
-                      </td>
-                      <td className="py-2.5 px-3 font-bold font-display text-slate-900 dark:text-white whitespace-nowrap">
-                        {row.word || <span className="text-rose-500 italic">Trống</span>}
-                      </td>
-                      <td className="py-2.5 px-3 font-mono text-emerald-600 dark:text-emerald-400 text-[11px] whitespace-nowrap">
-                        {row.phoneticIpa || <span className="text-slate-400 font-mono">—</span>}
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        {row.partOfSpeech ? (
-                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                            {row.partOfSpeech}
-                          </span>
-                        ) : (
-                          <span className="text-slate-400 font-mono">—</span>
-                        )}
-                      </td>
-                      <td className="py-2.5 px-4 text-slate-800 dark:text-slate-200 font-medium whitespace-nowrap">
-                        {row.meaning || <span className="text-rose-500 italic">Trống</span>}
-                      </td>
-                      <td className="py-2.5 px-4 text-slate-600 dark:text-slate-300 italic text-[11px] whitespace-nowrap">
-                        {row.exampleEn || <span className="text-slate-400 font-mono">—</span>}
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        {row.isValid ? (
-                          <span className="text-emerald-600 dark:text-emerald-400 font-semibold text-[11px] inline-flex items-center gap-1">
-                            <CheckCircle2 className="h-3 w-3" /> Hợp lệ
-                          </span>
-                        ) : (
-                          <span
-                            className="text-rose-600 dark:text-rose-400 font-semibold text-[11px] inline-flex items-center gap-1"
-                            title={row.errorReason}
-                          >
-                            <AlertCircle className="h-3 w-3" /> {row.errorReason}
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                  {parsedRows.map((row) => {
+                    const isEditing = editingRowId === row.rowId && editDraft !== null;
+
+                    return (
+                      <tr
+                        key={row.rowId}
+                        onDoubleClick={() => {
+                          if (!isEditing) handleStartEdit(row);
+                        }}
+                        className={
+                          isEditing
+                            ? "bg-indigo-50/70 dark:bg-indigo-950/30"
+                            : row.isValid
+                            ? "hover:bg-slate-50 dark:hover:bg-slate-900/60 transition-colors"
+                            : "bg-rose-50/50 dark:bg-rose-950/20 text-rose-700 dark:text-rose-400"
+                        }
+                      >
+                        <td className="py-2 px-3 font-mono text-[11px] text-slate-400 whitespace-nowrap">
+                          {row.index}
+                        </td>
+
+                        {/* Từ vựng */}
+                        <td className="py-2 px-3 font-bold font-display text-slate-900 dark:text-white whitespace-nowrap">
+                          {isEditing ? (
+                            <input
+                              type="text"
+                              autoFocus={!editDraft.word || Boolean(editDraft.meaning)}
+                              value={editDraft.word}
+                              onChange={(e) =>
+                                setEditDraft((prev) => (prev ? { ...prev, word: e.target.value } : prev))
+                              }
+                              onKeyDown={handleEditKeyDown}
+                              placeholder="Từ vựng..."
+                              className="w-full min-w-[115px] h-7 px-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            />
+                          ) : (
+                            row.word || <span className="text-rose-500 italic">Trống</span>
+                          )}
+                        </td>
+
+                        {/* Phiên âm */}
+                        <td className="py-2 px-3 font-mono text-emerald-600 dark:text-emerald-400 text-[11px] whitespace-nowrap">
+                          {isEditing ? (
+                            <input
+                              type="text"
+                              value={editDraft.phoneticIpa}
+                              onChange={(e) =>
+                                setEditDraft((prev) =>
+                                  prev ? { ...prev, phoneticIpa: e.target.value } : prev
+                                )
+                              }
+                              onKeyDown={handleEditKeyDown}
+                              placeholder="/ipa/"
+                              className="w-full min-w-[100px] h-7 px-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-[11px] font-mono text-emerald-600 dark:text-emerald-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            />
+                          ) : (
+                            row.phoneticIpa || <span className="text-slate-400 font-mono">—</span>
+                          )}
+                        </td>
+
+                        {/* Loại từ */}
+                        <td className="py-2 px-3 whitespace-nowrap">
+                          {isEditing ? (
+                            <input
+                              type="text"
+                              value={editDraft.partOfSpeech}
+                              onChange={(e) =>
+                                setEditDraft((prev) =>
+                                  prev ? { ...prev, partOfSpeech: e.target.value } : prev
+                                )
+                              }
+                              onKeyDown={handleEditKeyDown}
+                              placeholder="noun/verb..."
+                              className="w-full min-w-[72px] h-7 px-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-[11px] font-mono text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            />
+                          ) : row.partOfSpeech ? (
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                              {row.partOfSpeech}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400 font-mono">—</span>
+                          )}
+                        </td>
+
+                        {/* Nghĩa tiếng Việt */}
+                        <td className="py-2 px-4 text-slate-800 dark:text-slate-200 font-medium whitespace-nowrap">
+                          {isEditing ? (
+                            <input
+                              type="text"
+                              autoFocus={Boolean(editDraft.word) && !editDraft.meaning}
+                              value={editDraft.meaning}
+                              onChange={(e) =>
+                                setEditDraft((prev) =>
+                                  prev ? { ...prev, meaning: e.target.value } : prev
+                                )
+                              }
+                              onKeyDown={handleEditKeyDown}
+                              placeholder="Nghĩa tiếng Việt..."
+                              className="w-full min-w-[170px] h-7 px-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            />
+                          ) : (
+                            row.meaning || <span className="text-rose-500 italic">Trống</span>
+                          )}
+                        </td>
+
+                        {/* Câu ví dụ */}
+                        <td className="py-2 px-4 text-slate-600 dark:text-slate-300 italic text-[11px] whitespace-nowrap">
+                          {isEditing ? (
+                            <input
+                              type="text"
+                              value={editDraft.exampleEn}
+                              onChange={(e) =>
+                                setEditDraft((prev) =>
+                                  prev ? { ...prev, exampleEn: e.target.value } : prev
+                                )
+                              }
+                              onKeyDown={handleEditKeyDown}
+                              placeholder="Câu ví dụ..."
+                              className="w-full min-w-[150px] h-7 px-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-[11px] text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            />
+                          ) : (
+                            row.exampleEn || <span className="text-slate-400 font-mono">—</span>
+                          )}
+                        </td>
+
+                        {/* Trạng thái */}
+                        <td className="py-2 px-3 whitespace-nowrap">
+                          {isEditing ? (
+                            <span className="text-indigo-600 dark:text-indigo-400 font-semibold text-[11px]">
+                              {bi("Editing...", "Đang sửa...")}
+                            </span>
+                          ) : !row.isValid ? (
+                            <span
+                              className="text-rose-600 dark:text-rose-400 font-semibold text-[11px] inline-flex items-center gap-1"
+                              title={row.errorReason}
+                            >
+                              <AlertCircle className="h-3 w-3" /> {row.errorReason}
+                            </span>
+                          ) : row.isDuplicate ? (
+                            duplicateMode === "overwrite" ? (
+                              <span className="text-amber-600 dark:text-amber-400 font-semibold text-[11px] inline-flex items-center gap-1">
+                                <RefreshCw className="h-3 w-3" /> {bi("Dup • Overwrite", "Trùng • Ghi đè")}
+                              </span>
+                            ) : duplicateMode === "skip" ? (
+                              <span className="text-slate-500 dark:text-slate-400 font-semibold text-[11px] inline-flex items-center gap-1">
+                                <AlertCircle className="h-3 w-3" /> {bi("Dup • Skip", "Trùng • Bỏ qua")}
+                              </span>
+                            ) : (
+                              <span className="text-indigo-600 dark:text-indigo-400 font-semibold text-[11px] inline-flex items-center gap-1">
+                                <Copy className="h-3 w-3" /> {bi("Dup • Add New", "Trùng • Thêm mới")}
+                              </span>
+                            )
+                          ) : (
+                            <span className="text-emerald-600 dark:text-emerald-400 font-semibold text-[11px] inline-flex items-center gap-1">
+                              <CheckCircle2 className="h-3 w-3" /> {bi("Valid", "Hợp lệ")}
+                            </span>
+                          )}
+                        </td>
+
+                        {/* Thao tác Sửa / Xóa */}
+                        <td className="py-2 px-3 text-right whitespace-nowrap">
+                          {isEditing ? (
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={handleSaveEdit}
+                                className="h-6 w-6 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center transition-colors"
+                                title={bi("Save changes (Enter)", "Lưu thay đổi (Enter)")}
+                              >
+                                <Check className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={handleCancelEdit}
+                                className="h-6 w-6 rounded-md bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-600 dark:text-slate-200 flex items-center justify-center transition-colors"
+                                title={bi("Cancel edit (Esc)", "Hủy sửa (Esc)")}
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => handleStartEdit(row)}
+                                className="h-6 w-6 rounded-md text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 flex items-center justify-center transition-colors"
+                                title={bi("Edit this row (or double-click)", "Sửa dòng này (hoặc nhấp đúp)")}
+                              >
+                                <Edit2 className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteRow(row.rowId)}
+                                className="h-6 w-6 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 flex items-center justify-center transition-colors"
+                                title={bi("Remove row from preview", "Xóa dòng này khỏi bản xem trước")}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             ) : (
               <div className="h-full flex flex-col items-center justify-center text-slate-400 text-xs gap-1 p-4">
                 <span className="font-semibold text-slate-600 dark:text-slate-300">
-                  Chưa có dữ liệu xem trước
+                  {bi("No preview data yet", "Chưa có dữ liệu xem trước")}
                 </span>
                 <span className="text-[11px] text-slate-400">
-                  Dán danh sách từ vào ô phía trên để kiểm tra kết quả phân tích theo thời gian thực
+                  {bi(
+                    "Paste your word list above to inspect real-time parsing results",
+                    "Dán danh sách từ vào ô phía trên để kiểm tra kết quả phân tích theo thời gian thực"
+                  )}
                 </span>
               </div>
             )}
@@ -514,10 +934,14 @@ export function SmartBulkImportModal({
           <div className="text-xs text-slate-500">
             {validRows.length > 0 ? (
               <span>
-                Sẵn sàng import <strong>{validRows.length}</strong> từ vựng vào bộ thẻ
+                {bi("Ready to import ", "Sẵn sàng import ")}
+                <strong>{validRows.length}</strong>
+                {bi(" words into this deck", " từ vựng vào bộ thẻ")}
               </span>
             ) : (
-              <span>Dán danh sách từ theo định dạng trên để bắt đầu</span>
+              <span>
+                {bi("Paste a word list matching the format above to begin", "Dán danh sách từ theo định dạng trên để bắt đầu")}
+              </span>
             )}
           </div>
 
@@ -527,7 +951,7 @@ export function SmartBulkImportModal({
               onClick={onClose}
               className="btn-tactile-secondary py-2.5 px-4 text-xs font-semibold"
             >
-              Hủy
+              {bi("Cancel", "Hủy")}
             </button>
             <button
               type="button"
@@ -536,7 +960,9 @@ export function SmartBulkImportModal({
               className="btn-tactile-primary py-2.5 px-5 text-xs inline-flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <Upload className="h-4 w-4" />
-              <span>Import {validRows.length} từ vào bộ thẻ</span>
+              <span>
+                {bi(`Import ${validRows.length} words`, `Import ${validRows.length} từ vào bộ thẻ`)}
+              </span>
             </button>
           </div>
         </div>

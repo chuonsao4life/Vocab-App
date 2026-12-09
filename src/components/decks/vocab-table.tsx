@@ -23,9 +23,10 @@ import {
 } from "lucide-react";
 import { CardItem } from "@/lib/store/use-game-store";
 import { soundFX } from "@/lib/audio";
-import { SRS_LEVELS_METADATA } from "@/lib/utils";
+import { getSrsLevelsMetadata } from "@/lib/utils";
 import { getCardReviewStatus, getTodayString } from "@/lib/srs-engine";
 import { CustomDropdown, DropdownOption } from "@/components/ui/custom-dropdown";
+import { useI18n } from "@/lib/i18n";
 
 const POS_FILTER_OPTIONS: DropdownOption[] = [
   { value: "all", label: "Tất cả từ loại" },
@@ -73,7 +74,34 @@ export function VocabTable({
   viewMode,
   onViewModeChange,
 }: VocabTableProps) {
+  const { locale, bi } = useI18n();
+  const srsLevelsMetadata = React.useMemo(() => getSrsLevelsMetadata(locale), [locale]);
   const todayStr = React.useMemo(() => getTodayString(), []);
+
+  const posFilterOptions: DropdownOption[] = React.useMemo(
+    () => [
+      { value: "all", label: bi("All parts of speech", "Tất cả từ loại") },
+      { value: "noun", label: bi("Noun", "Danh từ") },
+      { value: "verb", label: bi("Verb", "Động từ") },
+      { value: "adj", label: bi("Adjective", "Tính từ") },
+      { value: "adv", label: bi("Adverb", "Trạng từ") },
+      { value: "phrase", label: bi("Phrase / Idiom", "Cụm từ / Thành ngữ") },
+    ],
+    [bi]
+  );
+
+  const cefrFilterOptions: DropdownOption[] = React.useMemo(
+    () => [
+      { value: "all", label: bi("All levels", "Tất cả cấp độ") },
+      { value: "A1", label: "A1" },
+      { value: "A2", label: "A2" },
+      { value: "B1", label: "B1" },
+      { value: "B2", label: "B2" },
+      { value: "C1", label: "C1" },
+      { value: "C2", label: "C2" },
+    ],
+    [bi]
+  );
 
   // Filter States
   const [searchQuery, setSearchQuery] = React.useState("");
@@ -193,7 +221,10 @@ export function VocabTable({
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <input
               type="text"
-              placeholder="Tìm kiếm từ tiếng Anh, phiên âm, nghĩa tiếng Việt..."
+              placeholder={bi(
+                "Search English words, IPA, or definitions...",
+                "Tìm kiếm từ tiếng Anh, phiên âm, nghĩa tiếng Việt..."
+              )}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full h-10 pl-9 pr-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 placeholder:text-slate-400"
@@ -205,10 +236,10 @@ export function VocabTable({
             <button
               onClick={onOpenAiModal}
               className="btn-tactile-secondary py-2 px-3 text-xs inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300"
-              title="Tra cứu & làm giàu từ vựng tự động bằng AI"
+              title={bi("Look up & enrich vocabulary with AI", "Tra cứu & làm giàu từ vựng tự động bằng AI")}
             >
               <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
-              <span>Tra AI</span>
+              <span>{bi("AI Lookup", "Tra AI")}</span>
             </button>
 
             <button
@@ -216,7 +247,7 @@ export function VocabTable({
               className="py-2 px-3.5 text-xs font-bold rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60 inline-flex items-center gap-1.5 transition-colors shadow-2xs"
             >
               <Zap className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
-              <span>Import từ nhanh</span>
+              <span>{bi("Bulk Import", "Import từ nhanh")}</span>
             </button>
 
             <button
@@ -224,7 +255,7 @@ export function VocabTable({
               className="btn-tactile-primary py-2 px-3.5 text-xs inline-flex items-center gap-1.5"
             >
               <Plus className="h-4 w-4" />
-              <span>Thêm 1 từ</span>
+              <span>{bi("Add Word", "Thêm 1 từ")}</span>
             </button>
 
             {/* View Switcher: Table vs Cards */}
@@ -236,7 +267,7 @@ export function VocabTable({
                     ? "bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-2xs"
                     : "text-slate-400 hover:text-slate-600"
                 }`}
-                title="Chế độ xem Bảng dữ liệu"
+                title={bi("Table view", "Chế độ xem Bảng dữ liệu")}
               >
                 <TableIcon className="h-3.5 w-3.5" />
               </button>
@@ -247,7 +278,7 @@ export function VocabTable({
                     ? "bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-2xs"
                     : "text-slate-400 hover:text-slate-600"
                 }`}
-                title="Chế độ xem Thẻ ô lưới"
+                title={bi("Grid card view", "Chế độ xem Thẻ ô lưới")}
               >
                 <LayoutGrid className="h-3.5 w-3.5" />
               </button>
@@ -260,13 +291,13 @@ export function VocabTable({
           {/* SRS Filter Pills */}
           <div className="flex items-center gap-1 flex-wrap">
             <span className="text-[11px] font-bold text-slate-400 mr-1 flex items-center gap-1">
-              <Filter className="h-3 w-3" /> Cấp độ:
+              <Filter className="h-3 w-3" /> {bi("Level:", "Cấp độ:")}
             </span>
             {[
-              { id: "all", label: "Tất cả" },
-              { id: "new", label: "Mới (Lv.0)" },
-              { id: "learning", label: "Đang học (Lv.1-4)" },
-              { id: "mastered", label: "Đã thuộc (Lv.5)" },
+              { id: "all", label: bi("All", "Tất cả") },
+              { id: "new", label: bi("New (Lv.0)", "Mới (Lv.0)") },
+              { id: "learning", label: bi("Learning (Lv.1-4)", "Đang học (Lv.1-4)") },
+              { id: "mastered", label: bi("Mastered (Lv.5)", "Đã thuộc (Lv.5)") },
             ].map((pill) => (
               <button
                 key={pill.id}
@@ -286,12 +317,12 @@ export function VocabTable({
 
           {/* POS Filter */}
           <div className="flex items-center gap-1.5">
-            <span className="text-[11px] font-bold text-slate-400">Từ loại:</span>
+            <span className="text-[11px] font-bold text-slate-400">{bi("POS:", "Từ loại:")}</span>
             <CustomDropdown
               size="sm"
               value={posFilter}
               onChange={setPosFilter}
-              options={POS_FILTER_OPTIONS}
+              options={posFilterOptions}
               className="w-36"
             />
           </div>
@@ -303,14 +334,15 @@ export function VocabTable({
               size="sm"
               value={cefrFilter}
               onChange={setCefrFilter}
-              options={CEFR_FILTER_OPTIONS}
+              options={cefrFilterOptions}
               className="w-32"
             />
           </div>
 
           {/* Result Count Indicator */}
           <div className="ml-auto text-[11px] font-mono text-slate-400">
-            Hiển thị <strong>{filteredCards.length}</strong> / {cards.length} từ
+            {bi("Showing ", "Hiển thị ")}
+            <strong>{filteredCards.length}</strong> / {cards.length} {bi("words", "từ")}
           </div>
         </div>
 
@@ -322,7 +354,7 @@ export function VocabTable({
                 {selectedIds.size}
               </span>
               <span className="text-xs font-bold text-indigo-900 dark:text-indigo-200">
-                từ vựng đang được chọn
+                {bi("words selected", "từ vựng đang được chọn")}
               </span>
             </div>
 
@@ -331,20 +363,22 @@ export function VocabTable({
                 type="button"
                 onClick={handleBulkResetSrsClick}
                 className="py-1.5 px-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:border-amber-300 inline-flex items-center gap-1.5 transition-colors shadow-2xs"
-                title="Đặt lại các thẻ đã chọn về Level 0 (Ôn lại ngay hôm nay)"
+                title={bi("Reset selected cards to Level 0 (review today)", "Đặt lại các thẻ đã chọn về Level 0 (Ôn lại ngay hôm nay)")}
               >
                 <RotateCcw className="h-3.5 w-3.5 text-amber-500" />
-                <span>Đặt lại về Lv.0</span>
+                <span>{bi("Reset to Lv.0", "Đặt lại về Lv.0")}</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleBulkDeleteClick}
                 className="py-1.5 px-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors shadow-2xs"
-                title="Xác nhận xóa hàng loạt từ vựng đã chọn"
+                title={bi("Delete selected words", "Xác nhận xóa hàng loạt từ vựng đã chọn")}
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                <span>Xóa {selectedIds.size} từ đã chọn</span>
+                <span>
+                  {bi(`Delete ${selectedIds.size} selected`, `Xóa ${selectedIds.size} từ đã chọn`)}
+                </span>
               </button>
 
               <button
@@ -352,7 +386,7 @@ export function VocabTable({
                 onClick={() => setSelectedIds(new Set())}
                 className="text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 px-2 underline"
               >
-                Bỏ chọn
+                {bi("Clear", "Bỏ chọn")}
               </button>
             </div>
           </div>
@@ -390,22 +424,22 @@ export function VocabTable({
                   </th>
 
                   {/* Column 2: Word & Phonetics */}
-                  <th className="py-3 px-4 min-w-[180px]">Từ vựng & Phiên âm</th>
+                  <th className="py-3 px-4 min-w-[180px]">{bi("Word & IPA", "Từ vựng & Phiên âm")}</th>
 
                   {/* Column 3: POS & CEFR */}
-                  <th className="py-3 px-3 min-w-[120px]">Từ loại & Cấp độ</th>
+                  <th className="py-3 px-3 min-w-[120px]">{bi("POS & Level", "Từ loại & Cấp độ")}</th>
 
                   {/* Column 4: Meaning */}
-                  <th className="py-3 px-4 min-w-[220px]">Nghĩa tiếng Việt</th>
+                  <th className="py-3 px-4 min-w-[220px]">{bi("Meaning / Definition", "Nghĩa tiếng Việt")}</th>
 
                   {/* Column 5: Example */}
-                  <th className="py-3 px-4 min-w-[260px] hidden md:table-cell">Câu ví dụ</th>
+                  <th className="py-3 px-4 min-w-[260px] hidden md:table-cell">{bi("Example", "Câu ví dụ")}</th>
 
                   {/* Column 6: SRS Progress */}
-                  <th className="py-3 px-3 min-w-[150px]">Cấp độ ghi nhớ</th>
+                  <th className="py-3 px-3 min-w-[150px]">{bi("Memory Level", "Cấp độ ghi nhớ")}</th>
 
                   {/* Column 7: Actions */}
-                  <th className="py-3 px-3.5 w-24 text-right">Thao tác</th>
+                  <th className="py-3 px-3.5 w-24 text-right">{bi("Actions", "Thao tác")}</th>
                 </tr>
               </thead>
 
@@ -414,8 +448,8 @@ export function VocabTable({
                   const isSelected = selectedIds.has(card.id);
                   const posBadge = formatPosBadge(card.partOfSpeech);
                   const cefr = card.cefrLevel || "B2";
-                  const srsMeta = SRS_LEVELS_METADATA[card.srsLevel] || SRS_LEVELS_METADATA[0];
-                  const reviewStatus = getCardReviewStatus(card, todayStr);
+                  const srsMeta = srsLevelsMetadata[card.srsLevel] || srsLevelsMetadata[0];
+                  const reviewStatus = getCardReviewStatus(card, todayStr, locale);
 
                   return (
                     <tr
@@ -449,27 +483,41 @@ export function VocabTable({
 
                       {/* Word & IPA & TTS Speaker */}
                       <td className="py-3 px-4">
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-sm font-display text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
-                            {card.word}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              soundFX.speak(card.word, "en-US");
-                            }}
-                            className="h-6 w-6 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-indigo-100 text-slate-500 hover:text-indigo-600 transition-colors flex items-center justify-center flex-shrink-0"
-                            title="Nghe phát âm bản xứ"
-                          >
-                            <Volume2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                        {card.phoneticIpa ? (
-                          <div className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 mt-0.5">
-                            {card.phoneticIpa}
+                        <div className="flex items-center gap-3">
+                          {card.imageUrl && (
+                            <div className="h-9 w-9 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 flex-shrink-0">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={card.imageUrl}
+                                alt={card.word}
+                                className="h-full w-full object-cover"
+                              />
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-sm font-display text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                                {card.word}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  soundFX.speak(card.word, "en-US");
+                                }}
+                                className="h-6 w-6 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-indigo-100 text-slate-500 hover:text-indigo-600 transition-colors flex items-center justify-center flex-shrink-0"
+                                title="Nghe phát âm bản xứ"
+                              >
+                                <Volume2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                            {card.phoneticIpa ? (
+                              <div className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 mt-0.5">
+                                {card.phoneticIpa}
+                              </div>
+                            ) : null}
                           </div>
-                        ) : null}
+                        </div>
                       </td>
 
                       {/* POS & CEFR Badges */}
@@ -573,10 +621,12 @@ export function VocabTable({
             <div className="py-16 text-center text-slate-400 space-y-2">
               <BookOpen className="h-8 w-8 mx-auto text-slate-300" />
               <div className="font-bold text-sm text-slate-600 dark:text-slate-300">
-                Không tìm thấy từ vựng nào phù hợp với bộ lọc
+                {bi("No vocabulary words match your filters", "Không tìm thấy từ vựng nào phù hợp với bộ lọc")}
               </div>
               <div className="text-xs">
-                Thử xóa bộ lọc tìm kiếm hoặc bấm <strong>"Thêm 1 từ"</strong> để thêm mới.
+                {bi("Try clearing your search filters or click ", "Thử xóa bộ lọc tìm kiếm hoặc bấm ")}
+                <strong>{bi('"Add Word"', '"Thêm 1 từ"')}</strong>
+                {bi(" to create a new entry.", " để thêm mới.")}
               </div>
             </div>
           )}
@@ -585,8 +635,8 @@ export function VocabTable({
         /* GRID / CARDS VIEW (Optional alternative mode) */
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 animate-in fade-in">
           {filteredCards.map((card) => {
-            const srsMeta = SRS_LEVELS_METADATA[card.srsLevel] || SRS_LEVELS_METADATA[0];
-            const reviewStatus = getCardReviewStatus(card, todayStr);
+            const srsMeta = srsLevelsMetadata[card.srsLevel] || srsLevelsMetadata[0];
+            const reviewStatus = getCardReviewStatus(card, todayStr, locale);
             const isSelected = selectedIds.has(card.id);
 
             return (
@@ -653,6 +703,16 @@ export function VocabTable({
                   </div>
 
                   <div className="mt-3.5 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                    {card.imageUrl && (
+                      <div className="w-full h-32 rounded-2xl overflow-hidden border border-slate-200/80 dark:border-slate-700 bg-slate-100 dark:bg-slate-800">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={card.imageUrl}
+                          alt={card.word}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    )}
                     <p className="text-xs font-bold text-slate-800 dark:text-slate-200 leading-snug">
                       {card.meaning}
                     </p>

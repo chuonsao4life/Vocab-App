@@ -21,6 +21,7 @@ import { soundFX } from "@/lib/audio";
 import { ModalPortal } from "@/components/ui/modal-portal";
 import { CustomDropdown } from "@/components/ui/custom-dropdown";
 import { KeyboardBadge } from "@/components/ui/keyboard-badge";
+import { useI18n } from "@/lib/i18n";
 
 export interface SelectGameModeModalProps {
   isOpen: boolean;
@@ -108,8 +109,69 @@ export function SelectGameModeModal({
   initialDeckId = "all",
 }: SelectGameModeModalProps) {
   const router = useRouter();
+  const { bi } = useI18n();
   const { decks } = useSrsSaver();
   const [selectedDeckId, setSelectedDeckId] = React.useState<string>(initialDeckId);
+
+  const localizedModes = React.useMemo(
+    () => [
+      {
+        ...GAME_MODE_OPTIONS[0],
+        name: bi("Reflex Flashcards", "Flashcard phản xạ"),
+        badge: bi("+5 Coins", "+5 Xu"),
+        desc: bi(
+          "Flip cards rapidly and self-grade your recall speed and memory retention",
+          "Lật thẻ siêu tốc, tự đánh giá mức độ phản xạ và ghi nhớ"
+        ),
+      },
+      {
+        ...GAME_MODE_OPTIONS[1],
+        name: bi("4-Choice Speed Quiz", "Trắc nghiệm 4 đáp án"),
+        badge: bi("+10 Coins", "+10 Xu"),
+        desc: bi(
+          "Pick the right meaning out of 4 choices within 30 seconds",
+          "Chọn nhanh 1 trong 4 nghĩa tiếng Việt chuẩn trong 30s"
+        ),
+      },
+      {
+        ...GAME_MODE_OPTIONS[2],
+        name: bi("Speed Matching", "Nối từ siêu tốc"),
+        badge: bi("+10 Coins", "+10 Xu"),
+        desc: bi(
+          "Pair English words with their matching definitions at top speed",
+          "Ghép các cặp từ tiếng Anh và nghĩa tiếng Việt tương ứng"
+        ),
+      },
+      {
+        ...GAME_MODE_OPTIONS[3],
+        name: bi("Context Typing", "Gõ từ ngữ cảnh"),
+        badge: bi("+10 Coins", "+10 Xu"),
+        desc: bi(
+          "Read the definition cue and type the exact vocabulary word",
+          "Đọc ngữ cảnh tiếng Việt và gõ lại chính xác từ vựng"
+        ),
+      },
+      {
+        ...GAME_MODE_OPTIONS[4],
+        name: bi("Listening Dictation", "Nghe viết chính tả"),
+        badge: bi("+15 Coins", "+15 Xu"),
+        desc: bi(
+          "Listen to native pronunciation and spell the vocabulary word accurately",
+          "Nghe phát âm chuẩn giọng bản xứ và gõ lại từ vựng"
+        ),
+      },
+      {
+        ...GAME_MODE_OPTIONS[5],
+        name: bi("Mixed Challenge", "Thử thách xen kẽ"),
+        badge: bi("+20 Coins", "+20 Xu"),
+        desc: bi(
+          "Train reflexes with a randomized mix of all 4 question formats",
+          "Luyện phản xạ kết hợp ngẫu nhiên cả 4 hình thức câu hỏi"
+        ),
+      },
+    ],
+    [bi]
+  );
 
   // Sync initialDeckId when modal opens
   React.useEffect(() => {
@@ -195,7 +257,7 @@ export function SelectGameModeModal({
         <button
           onClick={onClose}
           className="absolute top-5 right-5 h-9 w-9 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center transition-colors cursor-pointer z-10"
-          aria-label="Đóng cửa sổ"
+          aria-label={bi("Close modal", "Đóng cửa sổ")}
         >
           <X className="h-4.5 w-4.5" />
         </button>
@@ -205,19 +267,21 @@ export function SelectGameModeModal({
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 shadow-2xs">
               <Sparkles className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-              Ôn tập phản xạ
+              {bi("Reflex Review", "Ôn tập phản xạ")}
             </span>
             <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-              Kho: <strong className="font-bold text-slate-800 dark:text-slate-200">{selectedDeckCardsCount}</strong> từ
+              {bi("Pool:", "Kho:")}{" "}
+              <strong className="font-bold text-slate-800 dark:text-slate-200">{selectedDeckCardsCount}</strong>{" "}
+              {bi("words", "từ")}
             </span>
           </div>
 
           <div>
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight font-display text-slate-900 dark:text-white">
-              Chọn chế độ ôn tập
+              {bi("Choose a Review Mode", "Chọn chế độ ôn tập")}
             </h2>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-              Chọn một chế độ game bên dưới để bắt đầu ôn tập từ vựng ngay lập tức.
+              {bi("Select a game mode below to start practicing vocabulary immediately.", "Chọn một chế độ game bên dưới để bắt đầu ôn tập từ vựng ngay lập tức.")}
             </p>
           </div>
         </div>
@@ -226,17 +290,17 @@ export function SelectGameModeModal({
         <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
             <BookOpen className="h-4 w-4 text-emerald-600" />
-            <span>Bộ từ áp dụng:</span>
+            <span>{bi("Target Deck:", "Bộ từ áp dụng:")}</span>
           </div>
           <div className="w-full sm:w-72">
             <CustomDropdown
               value={selectedDeckId}
               onChange={(val) => setSelectedDeckId(val)}
               options={[
-                { value: "all", label: `Tất cả bộ từ (${allCardsCount} từ)` },
+                { value: "all", label: bi(`All Decks (${allCardsCount} words)`, `Tất cả bộ từ (${allCardsCount} từ)`) },
                 ...decks.map((d) => ({
                   value: d.id,
-                  label: `${d.name} (${d.cards.length} từ)`,
+                  label: `${d.name} (${d.cards.length} ${bi("words", "từ")})`,
                 })),
               ]}
               className="w-full"
@@ -246,7 +310,7 @@ export function SelectGameModeModal({
 
         {/* 6 Game Mode Cards Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-          {GAME_MODE_OPTIONS.map((item) => {
+          {localizedModes.map((item) => {
             const Icon = item.icon;
             return (
               <button
@@ -286,7 +350,7 @@ export function SelectGameModeModal({
                 </div>
 
                 <div className="relative mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] font-bold text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
-                  <span>Vào ôn tập ngay</span>
+                  <span>{bi("Start practicing", "Vào ôn tập ngay")}</span>
                   <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-1 transition-transform" />
                 </div>
               </button>
@@ -296,8 +360,11 @@ export function SelectGameModeModal({
 
         {/* Footer tip */}
         <div className="pt-2 text-center text-xs text-slate-400 dark:text-slate-500 font-mono">
-          Nhấn phím <span className="font-bold text-slate-600 dark:text-slate-300">[1]</span> đến{" "}
-          <span className="font-bold text-slate-600 dark:text-slate-300">[6]</span> để bắt đầu siêu tốc
+          {bi("Press keys ", "Nhấn phím ")}
+          <span className="font-bold text-slate-600 dark:text-slate-300">[1]</span>{" "}
+          {bi("to", "đến")}{" "}
+          <span className="font-bold text-slate-600 dark:text-slate-300">[6]</span>{" "}
+          {bi("for instant launch", "để bắt đầu siêu tốc")}
         </div>
       </div>
     </ModalPortal>

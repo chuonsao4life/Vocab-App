@@ -13,10 +13,12 @@ import {
 } from "lucide-react";
 import { CardItem } from "@/lib/store/use-game-store";
 import { soundFX } from "@/lib/audio";
-import { SRS_LEVELS_METADATA } from "@/lib/utils";
+import { getSrsLevelsMetadata } from "@/lib/utils";
 import { getTodayString } from "@/lib/srs-engine";
 import { ModalPortal } from "@/components/ui/modal-portal";
 import { CustomDropdown } from "@/components/ui/custom-dropdown";
+import { WordImagePicker } from "@/components/decks/word-image-picker";
+import { useI18n } from "@/lib/i18n";
 
 interface EditWordModalProps {
   isOpen: boolean;
@@ -47,6 +49,21 @@ export function EditWordModal({
   onSelectCardId,
   onSaveCard,
 }: EditWordModalProps) {
+  const { locale, bi } = useI18n();
+  const srsLevelsMetadata = React.useMemo(() => getSrsLevelsMetadata(locale), [locale]);
+  const posOptions = React.useMemo(
+    () => [
+      { value: "noun", label: bi("Noun", "Danh từ") },
+      { value: "verb", label: bi("Verb", "Động từ") },
+      { value: "adj", label: bi("Adjective", "Tính từ") },
+      { value: "adv", label: bi("Adverb", "Trạng từ") },
+      { value: "phrase", label: bi("Phrase", "Cụm từ") },
+      { value: "phrasal", label: bi("Phrasal Verb", "Cụm động từ") },
+      { value: "idiom", label: bi("Idiom", "Thành ngữ") },
+    ],
+    [bi]
+  );
+
   const currentIndex = cardsList.findIndex((c) => c.id === currentCardId);
   const currentCard = currentIndex !== -1 ? cardsList[currentIndex] : null;
 
@@ -58,6 +75,7 @@ export function EditWordModal({
   const [meaning, setMeaning] = React.useState("");
   const [exampleEn, setExampleEn] = React.useState("");
   const [exampleVi, setExampleVi] = React.useState("");
+  const [imageUrl, setImageUrl] = React.useState("");
   const [srsLevel, setSrsLevel] = React.useState<number>(0);
   const [hasSaved, setHasSaved] = React.useState(false);
 
@@ -71,6 +89,7 @@ export function EditWordModal({
       setMeaning(currentCard.meaning || "");
       setExampleEn(currentCard.exampleEn || "");
       setExampleVi(currentCard.exampleVi || "");
+      setImageUrl(currentCard.imageUrl || "");
       setSrsLevel(currentCard.srsLevel ?? 0);
       setHasSaved(false);
     }
@@ -119,6 +138,7 @@ export function EditWordModal({
       meaning: meaning.trim(),
       exampleEn: exampleEn.trim(),
       exampleVi: exampleVi.trim(),
+      imageUrl: imageUrl.trim() || undefined,
       srsLevel,
       // If reset to level 0, make nextReviewDate today
       nextReviewDate: srsLevel === 0 ? getTodayString() : currentCard.nextReviewDate,
@@ -147,12 +167,14 @@ export function EditWordModal({
             </div>
             <div>
               <h2 className="text-lg font-extrabold font-display text-slate-900 dark:text-white flex items-center gap-2">
-                <span>Chỉnh sửa chi tiết từ vựng</span>
+                <span>{bi("Edit Word Details", "Chỉnh sửa chi tiết từ vựng")}</span>
                 <span className="text-xs font-mono font-medium text-slate-400">
                   ({currentIndex + 1}/{cardsList.length})
                 </span>
               </h2>
-              <p className="text-[11px] text-slate-500">Cập nhật ngữ nghĩa, phiên âm và cấp độ Spaced Repetition</p>
+              <p className="text-[11px] text-slate-500">
+                {bi("Update meaning, IPA pronunciation, image, and Spaced Repetition level", "Cập nhật ngữ nghĩa, phiên âm và cấp độ Spaced Repetition")}
+              </p>
             </div>
           </div>
 
@@ -163,10 +185,10 @@ export function EditWordModal({
               disabled={!hasPrev}
               onClick={handlePrev}
               className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 transition-colors"
-              title="Xem từ trước (←)"
+              title={bi("Previous word (←)", "Xem từ trước (←)")}
             >
               <ChevronLeft className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Từ trước</span>
+              <span className="hidden sm:inline">{bi("Prev", "Từ trước")}</span>
             </button>
 
             <button
@@ -174,9 +196,9 @@ export function EditWordModal({
               disabled={!hasNext}
               onClick={handleNext}
               className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 transition-colors"
-              title="Xem từ tiếp theo (→)"
+              title={bi("Next word (→)", "Xem từ tiếp theo (→)")}
             >
-              <span className="hidden sm:inline">Từ sau</span>
+              <span className="hidden sm:inline">{bi("Next", "Từ sau")}</span>
               <ChevronRight className="h-3.5 w-3.5" />
             </button>
 
@@ -184,7 +206,7 @@ export function EditWordModal({
               type="button"
               onClick={onClose}
               className="h-8 w-8 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center ml-1 transition-colors"
-              title="Đóng (Esc)"
+              title={bi("Close (Esc)", "Đóng (Esc)")}
             >
               <X className="h-4 w-4" />
             </button>
@@ -197,7 +219,7 @@ export function EditWordModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Từ tiếng Anh *
+                {bi("English Word *", "Từ tiếng Anh *")}
               </label>
               <div className="relative">
                 <input
@@ -213,7 +235,7 @@ export function EditWordModal({
                     type="button"
                     onClick={() => soundFX.speak(word, "en-US")}
                     className="absolute right-2 top-1/2 -translate-y-1/2 h-6 w-6 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 flex items-center justify-center transition-colors"
-                    title="Phát âm từ này"
+                    title={bi("Pronounce word", "Phát âm từ này")}
                   >
                     <Volume2 className="h-3.5 w-3.5" />
                   </button>
@@ -223,7 +245,7 @@ export function EditWordModal({
 
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Phiên âm IPA
+                {bi("IPA Pronunciation", "Phiên âm IPA")}
               </label>
               <input
                 type="text"
@@ -239,18 +261,18 @@ export function EditWordModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Từ loại
+                {bi("Part of Speech", "Từ loại")}
               </label>
               <CustomDropdown
                 value={partOfSpeech}
                 onChange={setPartOfSpeech}
-                options={POS_OPTIONS}
+                options={posOptions}
               />
             </div>
 
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Cấp độ CEFR
+                {bi("CEFR Level", "Cấp độ CEFR")}
               </label>
               <div className="flex items-center gap-1.5 pt-0.5">
                 {CEFR_OPTIONS.map((lvl) => (
@@ -274,14 +296,14 @@ export function EditWordModal({
           {/* Row 3: Meaning (Required) */}
           <div>
             <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-              Nghĩa tiếng Việt *
+              {bi("Meaning / Definition *", "Nghĩa tiếng Việt *")}
             </label>
             <input
               type="text"
               required
               value={meaning}
               onChange={(e) => setMeaning(e.target.value)}
-              placeholder="kiên cường, có khả năng phục hồi nhanh chóng"
+              placeholder={bi("Able to recover quickly from difficult conditions", "kiên cường, có khả năng phục hồi nhanh chóng")}
               className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
@@ -289,7 +311,7 @@ export function EditWordModal({
           {/* Row 4: Example EN */}
           <div>
             <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-              Câu ví dụ tiếng Anh
+              {bi("Example Sentence (EN)", "Câu ví dụ tiếng Anh")}
             </label>
             <textarea
               rows={2}
@@ -303,36 +325,39 @@ export function EditWordModal({
           {/* Row 5: Example VI / Notes */}
           <div>
             <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-              Dịch câu ví dụ / Ghi chú
+              {bi("Example Translation / Notes", "Dịch câu ví dụ / Ghi chú")}
             </label>
             <input
               type="text"
               value={exampleVi}
               onChange={(e) => setExampleVi(e.target.value)}
-              placeholder="Trẻ sơ sinh thường kiên cường hơn nhiều so với cha mẹ tưởng tượng."
+              placeholder={bi("Optional translation or personal note...", "Trẻ sơ sinh thường kiên cường hơn nhiều so với cha mẹ tưởng tượng.")}
               className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
+
+          {/* Row 5.5: Word Illustration Image */}
+          <WordImagePicker value={imageUrl} onChange={setImageUrl} />
 
           {/* Row 6: SRS Leitner Level & Override */}
           <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 space-y-2.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Cấp độ nhớ SRS
+                {bi("SRS Memory Level", "Cấp độ nhớ SRS")}
               </label>
               <button
                 type="button"
                 onClick={handleResetSrs}
                 className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 hover:text-amber-700 inline-flex items-center gap-1 transition-colors"
-                title="Đặt lại thẻ về Level 0 để ôn tập ngay hôm nay"
+                title={bi("Reset card to Level 0 to review today", "Đặt lại thẻ về Level 0 để ôn tập ngay hôm nay")}
               >
                 <RotateCcw className="h-3 w-3" />
-                <span>Đặt lại về Lv.0 (Ôn lại từ đầu)</span>
+                <span>{bi("Reset to Lv.0 (Review again)", "Đặt lại về Lv.0 (Ôn lại từ đầu)")}</span>
               </button>
             </div>
 
             <div className="grid grid-cols-6 gap-1.5">
-              {SRS_LEVELS_METADATA.map((meta) => {
+              {srsLevelsMetadata.map((meta) => {
                 const isSelected = srsLevel === meta.level;
                 return (
                   <button
@@ -359,10 +384,14 @@ export function EditWordModal({
               {hasSaved ? (
                 <span className="text-emerald-600 dark:text-emerald-400 font-bold inline-flex items-center gap-1 animate-in fade-in">
                   <Check className="h-3.5 w-3.5" />
-                  Đã lưu thay đổi thành công!
+                  {bi("Changes saved!", "Đã lưu thay đổi thành công!")}
                 </span>
               ) : (
-                <span>Nhấn <strong>Enter</strong> để lưu thay đổi</span>
+                <span>
+                  {bi("Press ", "Nhấn ")}
+                  <strong>Enter</strong>
+                  {bi(" to save changes", " để lưu thay đổi")}
+                </span>
               )}
             </div>
 
@@ -372,14 +401,14 @@ export function EditWordModal({
                 onClick={onClose}
                 className="btn-tactile-secondary py-2.5 px-4 text-xs font-semibold"
               >
-                Đóng
+                {bi("Close", "Đóng")}
               </button>
               <button
                 type="submit"
                 className="btn-tactile-primary py-2.5 px-5 text-xs inline-flex items-center gap-1.5"
               >
                 <Check className="h-3.5 w-3.5" />
-                <span>Lưu thay đổi</span>
+                <span>{bi("Save Changes", "Lưu thay đổi")}</span>
               </button>
             </div>
           </div>

@@ -3,6 +3,8 @@
 // Quản lý hàng đợi ôn tập theo ngày thực tế (Due Today + Overdue + New)
 // ============================================================================
 
+import type { Locale } from "@/lib/i18n";
+
 export type SrsRating = "again" | "hard" | "good" | "easy";
 
 export interface SrsScheduleResult {
@@ -14,12 +16,12 @@ export interface SrsScheduleResult {
 }
 
 // Format ngày hiển thị dạng DD/MM/YYYY
-export function formatDateDisplay(dateStr?: string): string {
-  if (!dateStr) return "Hôm nay";
+export function formatDateDisplay(dateStr?: string, locale: Locale = "en"): string {
+  if (!dateStr) return locale === "vi" ? "Hôm nay" : "Today";
   const parts = dateStr.split("-");
   if (parts.length !== 3) return dateStr;
   const [y, m, d] = parts;
-  return `${d}/${m}/${y}`;
+  return locale === "vi" ? `${d}/${m}/${y}` : `${m}/${d}/${y}`;
 }
 
 // Lấy chuỗi ngày hôm nay YYYY-MM-DD
@@ -92,19 +94,22 @@ export function getDaysDifference(targetDateStr: string, todayStr = getTodayStri
 // Trả về nhãn trạng thái trực quan và class màu cho từng thẻ từ vựng
 export function getCardReviewStatus(
   card: { nextReviewDate?: string; srsLevel: number },
-  todayStr = getTodayString()
+  todayStr = getTodayString(),
+  locale: Locale = "en"
 ): {
   status: "new" | "overdue" | "due_today" | "learning" | "mastered";
   label: string;
   badgeClass: string;
   badgeStyle: string;
 } {
+  const isVi = locale === "vi";
+
   if (card.srsLevel === 0) {
     const badgeClass =
       "bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300 border border-sky-200 dark:border-sky-800";
     return {
       status: "new",
-      label: "Mới (Chưa học)",
+      label: isVi ? "Mới (Chưa học)" : "New (Unlearned)",
       badgeClass,
       badgeStyle: badgeClass,
     };
@@ -113,11 +118,14 @@ export function getCardReviewStatus(
   const diffDays = getDaysDifference(card.nextReviewDate || todayStr, todayStr);
 
   if (diffDays < 0) {
+    const overdueDays = Math.abs(diffDays);
     const badgeClass =
       "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border border-rose-200 dark:border-rose-800 font-bold";
     return {
       status: "overdue",
-      label: `Quá hạn ${Math.abs(diffDays)} ngày`,
+      label: isVi
+        ? `Quá hạn ${overdueDays} ngày`
+        : `Overdue ${overdueDays} ${overdueDays === 1 ? "day" : "days"}`,
       badgeClass,
       badgeStyle: badgeClass,
     };
@@ -128,7 +136,7 @@ export function getCardReviewStatus(
       "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-300/80 dark:border-amber-700 font-bold";
     return {
       status: "due_today",
-      label: "Cần ôn hôm nay",
+      label: isVi ? "Cần ôn hôm nay" : "Due today",
       badgeClass,
       badgeStyle: badgeClass,
     };
@@ -139,7 +147,9 @@ export function getCardReviewStatus(
       "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-300/80 dark:border-emerald-700 font-medium";
     return {
       status: "mastered",
-      label: `Đã thuộc (Ôn sau ${diffDays} ngày)`,
+      label: isVi
+        ? `Đã thuộc (Ôn sau ${diffDays} ngày)`
+        : `Mastered (in ${diffDays}d)`,
       badgeClass,
       badgeStyle: badgeClass,
     };
@@ -149,19 +159,25 @@ export function getCardReviewStatus(
     "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700";
   return {
     status: "learning",
-    label: `Ôn sau ${diffDays} ngày`,
+    label: isVi
+      ? `Ôn sau ${diffDays} ngày`
+      : `Review in ${diffDays} ${diffDays === 1 ? "day" : "days"}`,
     badgeClass,
     badgeStyle: badgeClass,
   };
 }
 
 // Bảng tính khoảng thời gian dự kiến (Preview Interval) cho 4 nút đánh giá
-export function getButtonIntervalPreview(currentLevel: number): {
+export function getButtonIntervalPreview(
+  currentLevel: number,
+  locale: Locale = "en"
+): {
   again: string;
   hard: string;
   good: string;
   easy: string;
 } {
+  const isVi = locale === "vi";
   const goodDays = [1, 1, 3, 7, 14, 30];
   const nextGoodLevel = Math.min(5, currentLevel + 1);
   const nextGoodDays = goodDays[nextGoodLevel] || 1;
@@ -171,10 +187,10 @@ export function getButtonIntervalPreview(currentLevel: number): {
   const nextEasyDays = easyDays[nextEasyLevel] || 2;
 
   return {
-    again: "< 10 phút",
-    hard: "1 ngày",
-    good: `${nextGoodDays} ngày`,
-    easy: `${nextEasyDays} ngày`,
+    again: isVi ? "< 10 phút" : "< 10m",
+    hard: isVi ? "1 ngày" : "1 day",
+    good: isVi ? `${nextGoodDays} ngày` : `${nextGoodDays} ${nextGoodDays === 1 ? "day" : "days"}`,
+    easy: isVi ? `${nextEasyDays} ngày` : `${nextEasyDays} ${nextEasyDays === 1 ? "day" : "days"}`,
   };
 }
 
@@ -182,36 +198,34 @@ export function getButtonIntervalPreview(currentLevel: number): {
 export function calculateSrsRating(
   currentLevel: number,
   rating: SrsRating,
-  todayStr = getTodayString()
+  todayStr = getTodayString(),
+  locale: Locale = "en"
 ): SrsScheduleResult {
+  const isVi = locale === "vi";
   switch (rating) {
     case "again": {
-      // Quên: hạ về Lv.0 hoặc Lv.1, ôn lại ngay hôm nay
       const newLevel = Math.max(0, currentLevel > 2 ? 1 : 0);
       return {
         newLevel,
         level: newLevel,
         intervalDays: 0,
         nextReviewDate: todayStr,
-        intervalLabel: "< 10 phút",
+        intervalLabel: isVi ? "< 10 phút" : "< 10m",
       };
     }
 
     case "hard": {
-      // Khó: giữ nguyên level hiện tại, ôn lại ngày mai
       const newLevel = Math.max(1, currentLevel);
       return {
         newLevel,
         level: newLevel,
         intervalDays: 1,
         nextReviewDate: addDays(todayStr, 1),
-        intervalLabel: "1 ngày",
+        intervalLabel: isVi ? "1 ngày" : "1 day",
       };
     }
 
     case "good": {
-      // Tốt: level + 1 (tối đa 5)
-      // Lv.1 -> +1 ngày, Lv.2 -> +3 ngày, Lv.3 -> +7 ngày, Lv.4 -> +14 ngày, Lv.5 -> +30 ngày
       const newLevel = Math.min(5, currentLevel + 1);
       const intervals = [1, 1, 3, 7, 14, 30];
       const intervalDays = intervals[newLevel] || 1;
@@ -220,13 +234,13 @@ export function calculateSrsRating(
         level: newLevel,
         intervalDays,
         nextReviewDate: addDays(todayStr, intervalDays),
-        intervalLabel: `${intervalDays} ngày`,
+        intervalLabel: isVi
+          ? `${intervalDays} ngày`
+          : `${intervalDays} ${intervalDays === 1 ? "day" : "days"}`,
       };
     }
 
     case "easy": {
-      // Dễ: level + 1, giãn cách xa hơn
-      // Lv.1 -> +2 ngày, Lv.2 -> +5 ngày, Lv.3 -> +10 ngày, Lv.4 -> +21 ngày, Lv.5 -> +45 ngày
       const newLevel = Math.min(5, currentLevel + 1);
       const intervals = [2, 2, 5, 10, 21, 45];
       const intervalDays = intervals[newLevel] || 2;
@@ -235,7 +249,9 @@ export function calculateSrsRating(
         level: newLevel,
         intervalDays,
         nextReviewDate: addDays(todayStr, intervalDays),
-        intervalLabel: `${intervalDays} ngày`,
+        intervalLabel: isVi
+          ? `${intervalDays} ngày`
+          : `${intervalDays} ${intervalDays === 1 ? "day" : "days"}`,
       };
     }
   }

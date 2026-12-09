@@ -3,26 +3,12 @@
 import * as React from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
-import {
-  Sparkles,
-  User,
-  Mail,
-  Lock,
-  ArrowRight,
-  Eye,
-  EyeOff,
-  Flame,
-  CheckCircle2,
-  AlertCircle,
-  ShieldCheck,
-  Layers,
-  Coins,
-  Gift,
-} from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
+import { useI18n } from "@/lib/i18n";
 
 function SignupContent() {
   const router = useRouter();
+  const { bi } = useI18n();
   const searchParams = useSearchParams();
   const next = searchParams.get("next") || "/";
 
@@ -30,6 +16,7 @@ function SignupContent() {
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [showPassword, setShowPassword] = React.useState(false);
+  const [agreeTerms, setAgreeTerms] = React.useState(true);
   const [isLoading, setIsLoading] = React.useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
@@ -37,15 +24,58 @@ function SignupContent() {
 
   const supabase = React.useMemo(() => createClient(), []);
 
+  // Password strength calculation
+  const strength = React.useMemo(() => {
+    if (!password)
+      return { score: 0, label: bi("Not entered", "Chưa nhập"), colorClass: "text-text-muted" };
+    let score = 0;
+    if (password.length >= 6) score++;
+    if (password.length >= 10) score++;
+    if (/[0-9]/.test(password)) score++;
+    if (/[^A-Za-z0-9]/.test(password)) score++;
+
+    switch (score) {
+      case 1:
+        return { score: 1, label: bi("Weak", "Yếu"), colorClass: "text-error" };
+      case 2:
+        return { score: 2, label: bi("Fair", "Trung bình"), colorClass: "text-secondary" };
+      case 3:
+        return { score: 3, label: bi("Good", "Khá"), colorClass: "text-primary" };
+      case 4:
+      default:
+        return { score: 4, label: bi("Very Strong", "Rất mạnh"), colorClass: "text-tertiary" };
+    }
+  }, [password, bi]);
+
   const handleEmailSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim() || !password) {
-      setErrorMessage("Vui lòng điền đầy đủ Email và Mật khẩu.");
+      setErrorMessage(
+        bi(
+          "Please enter both your email and password.",
+          "Vui lòng điền đầy đủ Email và Mật khẩu."
+        )
+      );
       return;
     }
 
     if (password.length < 6) {
-      setErrorMessage("Mật khẩu bảo mật phải có ít nhất 6 ký tự.");
+      setErrorMessage(
+        bi(
+          "Password must be at least 6 characters long.",
+          "Mật khẩu bảo mật phải có ít nhất 6 ký tự."
+        )
+      );
+      return;
+    }
+
+    if (!agreeTerms) {
+      setErrorMessage(
+        bi(
+          "Please agree to the Terms of Service and Privacy Policy to continue.",
+          "Bạn cần đồng ý với Điều khoản dịch vụ và Chính sách bảo mật để tiếp tục."
+        )
+      );
       return;
     }
 
@@ -67,7 +97,12 @@ function SignupContent() {
 
       if (error) {
         if (error.message.includes("User already registered")) {
-          setErrorMessage("Email này đã được đăng ký. Vui lòng chuyển sang Đăng nhập.");
+          setErrorMessage(
+            bi(
+              "This email is already registered. Please switch to Sign In.",
+              "Email này đã được đăng ký. Vui lòng chuyển sang Đăng nhập."
+            )
+          );
         } else {
           setErrorMessage(error.message);
         }
@@ -75,20 +110,27 @@ function SignupContent() {
         return;
       }
 
-      // Nếu Supabase trả về session ngay lập tức
       if (data.session) {
         router.push(next);
         router.refresh();
         return;
       }
 
-      // Nếu cần xác thực email
       setSuccessMessage(
-        "Tài khoản đã tạo thành công! Một email xác nhận đã được gửi đến hòm thư của bạn. Vui lòng kiểm tra để kích hoạt tài khoản."
+        bi(
+          "Account created successfully! A confirmation email has been sent to your inbox. Please verify your email to activate your account.",
+          "Tài khoản đã tạo thành công! Một email xác nhận đã được gửi đến hòm thư của bạn. Vui lòng kiểm tra để kích hoạt tài khoản."
+        )
       );
       setIsLoading(false);
     } catch (err: any) {
-      setErrorMessage(err?.message || "Đã xảy ra lỗi kết nối. Vui lòng thử lại sau.");
+      setErrorMessage(
+        err?.message ||
+          bi(
+            "A connection error occurred. Please try again later.",
+            "Đã xảy ra lỗi kết nối. Vui lòng thử lại sau."
+          )
+      );
       setIsLoading(false);
     }
   };
@@ -111,291 +153,459 @@ function SignupContent() {
         setIsGoogleLoading(false);
       }
     } catch (err: any) {
-      setErrorMessage(err?.message || "Không thể khởi tạo đăng ký Google.");
+      setErrorMessage(
+        err?.message ||
+          bi("Unable to initialize Google sign-up.", "Không thể khởi tạo đăng ký Google.")
+      );
       setIsGoogleLoading(false);
     }
   };
 
   return (
-    <div className="min-h-[calc(100vh-5rem)] flex items-center justify-center p-4 sm:p-6 lg:p-8 select-none animate-in fade-in duration-200">
-      <div className="w-full max-w-5xl rounded-3xl bg-white dark:bg-[#121826] border border-slate-200/90 dark:border-slate-800 shadow-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
-        {/* ========================================================================= */}
-        {/* CỘT TRÁI: FORM ĐĂNG KÝ */}
-        {/* ========================================================================= */}
-        <div className="lg:col-span-7 p-6 sm:p-10 lg:p-12 flex flex-col justify-between space-y-8">
-          <div className="space-y-6">
-            {/* Top Bar: Brand Pill & Tab Switcher */}
-            <div className="flex items-center justify-between">
-              <Link href="/" className="inline-flex items-center gap-2 group">
-                <div className="h-8 w-8 rounded-xl bg-emerald-600 flex items-center justify-center text-white shadow-xs group-hover:scale-105 transition-transform">
-                  <Sparkles className="h-4 w-4" />
+    <div className="w-full max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
+      {/* Main Dual Split Card Surface */}
+      <div className="w-full bg-surface-card rounded-[28px] shadow-[0_12px_44px_rgba(15,31,9,0.08)] overflow-hidden flex flex-col lg:flex-row border border-hairline-border">
+        {/* Left Column: Registration Form */}
+        <div className="w-full lg:w-[58%] p-6 sm:p-10 lg:p-12 flex flex-col justify-between">
+          <div className="w-full space-y-6">
+            {/* Top Sub-Header & Switcher */}
+            <div className="flex items-center justify-between flex-wrap gap-4">
+              <Link href="/" className="flex items-center gap-2 group">
+                <div className="w-9 h-9 rounded-full bg-accent-forest flex items-center justify-center text-primary-container shadow-xs group-hover:scale-105 transition-transform">
+                  <span className="material-symbols-outlined text-[20px]">bolt</span>
                 </div>
-                <span className="font-display font-extrabold text-base tracking-tight text-slate-900 dark:text-white">
-                  VocabApp
+                <span className="font-headline-sm text-headline-sm font-bold text-accent-forest tracking-tight">
+                  Vocab<span className="text-primary">App</span>
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-primary-container text-accent-forest font-label-sm text-label-sm uppercase tracking-wider font-extrabold ml-1">
+                  Fast
                 </span>
               </Link>
 
-              {/* Mode Toggle Switcher */}
-              <div className="p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 flex items-center text-xs font-bold">
+              {/* Tab Switcher: Login / Register */}
+              <div className="bg-surface-subtle p-1 rounded-full flex items-center shadow-inner">
                 <Link
+                  className="px-4 py-1.5 rounded-full font-label-md text-label-md text-text-muted hover:text-accent-forest transition-colors"
                   href={`/login${next !== "/" ? `?next=${encodeURIComponent(next)}` : ""}`}
-                  className="px-3 py-1 text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
                 >
-                  Đăng nhập
+                  {bi("Sign In", "Đăng nhập")}
                 </Link>
-                <span className="px-3 py-1 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs">
-                  Đăng ký
+                <span className="px-4 py-1.5 rounded-full font-label-md text-label-md bg-surface-card text-accent-forest font-bold shadow-xs">
+                  {bi("Sign Up", "Đăng ký")}
                 </span>
               </div>
             </div>
 
-            {/* Header Content */}
-            <div className="space-y-2">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300/80 shadow-2xs">
-                <Gift className="h-3.5 w-3.5 text-amber-500" />
-                <span>Tặng ngay 100 Xu tân thủ</span>
+            {/* Promo Badge & Headlines */}
+            <div className="space-y-3 pt-2">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-secondary-container/60 text-on-secondary-container font-label-sm text-label-sm font-bold tracking-wide">
+                <span className="text-[14px]">🎁</span>
+                <span>{bi("GET 100 STARTER COINS FREE", "TẶNG NGAY 100 XU TÂN THỦ")}</span>
               </div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold font-display tracking-tight text-slate-900 dark:text-white">
-                Bắt đầu học tập thông minh
+              <h1 className="font-display-lg text-headline-lg sm:text-display-lg text-accent-forest tracking-tight font-extrabold">
+                {bi("Start learning smarter", "Bắt đầu học tập thông minh")}
               </h1>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                Tạo tài khoản miễn phí để lưu giữ chuỗi Streak và đồng bộ dữ liệu ôn tập trên mọi thiết bị.
+              <p className="font-body-md text-body-md text-text-muted max-w-xl">
+                {bi(
+                  "Create a free account to save your Streak and sync your review progress across all devices.",
+                  "Tạo tài khoản miễn phí để lưu giữ chuỗi Streak và đồng bộ dữ liệu ôn tập trên mọi thiết bị."
+                )}
               </p>
             </div>
 
-            {/* Success Notification Alert */}
+            {/* Success Alert */}
             {successMessage && (
-              <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs flex items-start gap-2.5 animate-in slide-in-from-top-1 duration-150">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0 mt-0.5" />
-                <span className="leading-relaxed font-medium">{successMessage}</span>
+              <div className="p-4 rounded-2xl bg-surface-container text-accent-forest border border-primary/20 text-body-sm flex items-start gap-2.5 animate-in fade-in duration-200">
+                <span className="material-symbols-outlined text-primary text-[20px] flex-shrink-0">
+                  check_circle
+                </span>
+                <span className="font-medium leading-relaxed">{successMessage}</span>
               </div>
             )}
 
-            {/* Error Notification Alert */}
+            {/* Error Alert */}
             {errorMessage && (
-              <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-200 text-xs flex items-start gap-2.5 animate-in slide-in-from-top-1 duration-150">
-                <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-400 flex-shrink-0 mt-0.5" />
-                <span className="leading-relaxed font-medium">{errorMessage}</span>
+              <div className="p-4 rounded-2xl bg-error-container text-on-error-container border border-error/20 text-body-sm flex items-start gap-2.5 animate-in fade-in duration-200">
+                <span className="material-symbols-outlined text-error text-[20px] flex-shrink-0">
+                  error
+                </span>
+                <span className="font-medium leading-relaxed">{errorMessage}</span>
               </div>
             )}
 
-            {/* Google OAuth Button */}
-            <button
-              type="button"
-              onClick={handleGoogleSignup}
-              disabled={isGoogleLoading || isLoading}
-              className="w-full py-3 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161F30] hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-bold flex items-center justify-center gap-3 transition-all shadow-2xs hover:shadow-xs active:scale-[0.98] cursor-pointer disabled:opacity-60"
-            >
-              {isGoogleLoading ? (
-                <div className="h-4 w-4 border-2 border-slate-400 border-t-transparent rounded-full animate-spin" />
-              ) : (
-                <svg className="h-4 w-4" viewBox="0 0 24 24">
-                  <path
-                    fill="#4285F4"
-                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                  />
-                  <path
-                    fill="#34A853"
-                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                  />
-                  <path
-                    fill="#FBBC05"
-                    d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-                  />
-                  <path
-                    fill="#EA4335"
-                    d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-                  />
-                </svg>
-              )}
-              <span>Đăng ký với Google</span>
-            </button>
-
-            {/* Divider */}
-            <div className="relative flex items-center justify-center">
-              <div className="w-full border-t border-slate-200 dark:border-slate-800" />
-              <span className="absolute px-3 bg-white dark:bg-[#121826] text-[11px] uppercase tracking-wider font-bold text-slate-400">
-                hoặc đăng ký bằng email
-              </span>
-            </div>
-
-            {/* Form Fields */}
-            <form onSubmit={handleEmailSignup} className="space-y-3.5">
-              {/* Display Name Input */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Tên hiển thị của bạn
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                    <User className="h-4 w-4" />
-                  </div>
-                  <input
-                    type="text"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="Ví dụ: Hoàng Nam"
-                    autoComplete="name"
-                    className="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-slate-900 dark:text-white text-xs sm:text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-all font-medium"
-                  />
-                </div>
-              </div>
-
-              {/* Email Input */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Địa chỉ Email <span className="text-rose-500">*</span>
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                    <Mail className="h-4 w-4" />
-                  </div>
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="ban@example.com"
-                    autoComplete="email"
-                    className="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-slate-900 dark:text-white text-xs sm:text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-all font-medium"
-                  />
-                </div>
-              </div>
-
-              {/* Password Input */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Mật khẩu bảo mật <span className="text-rose-500">*</span>
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                    <Lock className="h-4 w-4" />
-                  </div>
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    required
-                    minLength={6}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Ít nhất 6 ký tự"
-                    autoComplete="new-password"
-                    className="w-full h-11 pl-10 pr-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-slate-900 dark:text-white text-xs sm:text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-all font-medium"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-              </div>
-
-              {/* Submit CTA */}
+            {/* Google Social Sign-Up */}
+            <div className="pt-1">
               <button
-                type="submit"
-                disabled={isLoading || isGoogleLoading}
-                className="btn-tactile-primary w-full py-3.5 rounded-xl font-bold text-xs sm:text-sm tracking-wide shadow-sm active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 transition-all mt-2"
+                type="button"
+                onClick={handleGoogleSignup}
+                disabled={isGoogleLoading || isLoading}
+                className="w-full h-[52px] rounded-full bg-surface-card hover:bg-surface-subtle/80 text-accent-forest font-label-lg text-label-lg flex items-center justify-center gap-3 transition-all duration-150 active:scale-[0.99] shadow-xs border border-hairline-border disabled:opacity-60 cursor-pointer"
               >
-                {isLoading ? (
-                  <>
-                    <div className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    <span>Đang khởi tạo tài khoản...</span>
-                  </>
+                {isGoogleLoading ? (
+                  <div className="w-5 h-5 border-2 border-accent-forest border-t-transparent rounded-full animate-spin" />
                 ) : (
                   <>
-                    <span>Tạo tài khoản & Nhận 100 Xu</span>
-                    <ArrowRight className="h-4 w-4" />
+                    <svg className="w-5 h-5 flex-shrink-0" viewBox="0 0 24 24">
+                      <path
+                        d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.8-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
+                        fill="#4285F4"
+                      />
+                      <path
+                        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.27 21.43 7.35 24 12 24z"
+                        fill="#34A853"
+                      />
+                      <path
+                        d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z"
+                        fill="#FBBC05"
+                      />
+                      <path
+                        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.35 0 3.27 2.57 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"
+                        fill="#EA4335"
+                      />
+                    </svg>
+                    <span>{bi("Sign up with Google", "Đăng ký với Google")}</span>
                   </>
                 )}
               </button>
+            </div>
+
+            {/* Divider */}
+            <div className="relative flex items-center justify-center my-4">
+              <div className="w-full h-px bg-hairline-border" />
+              <span className="absolute bg-surface-card px-3 font-label-sm text-label-sm text-text-muted uppercase tracking-wider">
+                {bi("OR SIGN UP WITH EMAIL", "HOẶC ĐĂNG KÝ BẰNG EMAIL")}
+              </span>
+            </div>
+
+            {/* Email Registration Form */}
+            <form className="space-y-4" onSubmit={handleEmailSignup}>
+              {/* Full Name */}
+              <div className="space-y-1.5">
+                <label
+                  className="block font-label-md text-label-md text-accent-forest font-semibold"
+                  htmlFor="signup-name"
+                >
+                  {bi("Display Name", "Tên hiển thị của bạn")}
+                </label>
+                <div className="relative flex items-center">
+                  <span className="material-symbols-outlined absolute left-4 text-text-muted text-[20px] pointer-events-none">
+                    person
+                  </span>
+                  <input
+                    className="w-full h-[50px] pl-11 pr-4 rounded-full bg-surface-subtle/50 text-accent-forest font-body-md text-body-md placeholder:text-text-muted/60 focus:bg-surface-card focus:outline-none focus:ring-2 focus:ring-primary-container border border-hairline-border transition-all"
+                    id="signup-name"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder={bi("e.g., Alex Morgan", "Ví dụ: Hoàng Nam")}
+                    type="text"
+                  />
+                </div>
+              </div>
+
+              {/* Email Address */}
+              <div className="space-y-1.5">
+                <label
+                  className="block font-label-md text-label-md text-accent-forest font-semibold"
+                  htmlFor="signup-email"
+                >
+                  {bi("Email Address", "Địa chỉ Email")} <span className="text-error">*</span>
+                </label>
+                <div className="relative flex items-center">
+                  <span className="material-symbols-outlined absolute left-4 text-text-muted text-[20px] pointer-events-none">
+                    mail
+                  </span>
+                  <input
+                    className="w-full h-[50px] pl-11 pr-4 rounded-full bg-surface-subtle/50 text-accent-forest font-body-md text-body-md placeholder:text-text-muted/60 focus:bg-surface-card focus:outline-none focus:ring-2 focus:ring-primary-container border border-hairline-border transition-all"
+                    id="signup-email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder={bi("you@example.com", "ban@example.com")}
+                    required
+                    type="email"
+                  />
+                </div>
+              </div>
+
+              {/* Password */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label
+                    className="block font-label-md text-label-md text-accent-forest font-semibold"
+                    htmlFor="signup-password"
+                  >
+                    {bi("Password", "Mật khẩu bảo mật")} <span className="text-error">*</span>
+                  </label>
+                  <span className="font-label-sm text-label-sm text-text-muted">
+                    {bi("At least 6 characters", "Ít nhất 6 ký tự")}
+                  </span>
+                </div>
+                <div className="relative flex items-center">
+                  <span className="material-symbols-outlined absolute left-4 text-text-muted text-[20px] pointer-events-none">
+                    lock
+                  </span>
+                  <input
+                    className="w-full h-[50px] pl-11 pr-12 rounded-full bg-surface-subtle/50 text-accent-forest font-body-md text-body-md placeholder:text-text-muted/60 focus:bg-surface-card focus:outline-none focus:ring-2 focus:ring-primary-container border border-hairline-border transition-all"
+                    id="signup-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={bi("At least 6 characters", "Ít nhất 6 ký tự")}
+                    required
+                    type={showPassword ? "text" : "password"}
+                  />
+                  <button
+                    aria-label={bi("Toggle password visibility", "Ẩn hiện mật khẩu")}
+                    className="absolute right-4 text-text-muted hover:text-accent-forest transition-colors p-1"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    type="button"
+                  >
+                    <span className="material-symbols-outlined text-[20px]">
+                      {showPassword ? "visibility_off" : "visibility"}
+                    </span>
+                  </button>
+                </div>
+
+                {/* Password Strength Meter */}
+                <div className="pt-1 space-y-1">
+                  <div className="grid grid-cols-4 gap-1.5">
+                    <div
+                      className={`h-1.5 rounded-full transition-all duration-300 ${
+                        strength.score >= 1
+                          ? strength.score === 1
+                            ? "bg-error"
+                            : strength.score === 2
+                            ? "bg-secondary"
+                            : strength.score === 3
+                            ? "bg-primary-container"
+                            : "bg-accent-electric"
+                          : "bg-surface-subtle"
+                      }`}
+                    />
+                    <div
+                      className={`h-1.5 rounded-full transition-all duration-300 ${
+                        strength.score >= 2
+                          ? strength.score === 2
+                            ? "bg-secondary"
+                            : strength.score === 3
+                            ? "bg-primary-container"
+                            : "bg-accent-electric"
+                          : "bg-surface-subtle"
+                      }`}
+                    />
+                    <div
+                      className={`h-1.5 rounded-full transition-all duration-300 ${
+                        strength.score >= 3
+                          ? strength.score === 3
+                            ? "bg-primary-container"
+                            : "bg-accent-electric"
+                          : "bg-surface-subtle"
+                      }`}
+                    />
+                    <div
+                      className={`h-1.5 rounded-full transition-all duration-300 ${
+                        strength.score >= 4 ? "bg-accent-electric" : "bg-surface-subtle"
+                      }`}
+                    />
+                  </div>
+                  <div className="flex justify-between items-center text-right">
+                    <span className="font-label-sm text-label-sm text-text-muted">
+                      {bi("Password strength:", "Độ an toàn mật khẩu:")}
+                    </span>
+                    <span className={`font-label-sm text-label-sm font-bold ${strength.colorClass}`}>
+                      {strength.label}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Agreement Checkbox */}
+              <div className="pt-2 flex items-start gap-2.5">
+                <input
+                  checked={agreeTerms}
+                  onChange={(e) => setAgreeTerms(e.target.checked)}
+                  className="mt-1 w-4 h-4 rounded text-primary focus:ring-0 cursor-pointer accent-primary"
+                  id="terms"
+                  type="checkbox"
+                />
+                <label
+                  className="font-body-sm text-body-sm text-text-muted leading-tight cursor-pointer select-none"
+                  htmlFor="terms"
+                >
+                  {bi("I agree to VocabApp's ", "Tôi đồng ý với ")}
+                  <a className="text-accent-forest font-semibold hover:underline" href="#">
+                    {bi("Terms of Service", "Điều khoản dịch vụ")}
+                  </a>{" "}
+                  {bi("and", "và")}{" "}
+                  <a className="text-accent-forest font-semibold hover:underline" href="#">
+                    {bi("Privacy Policy", "Chính sách bảo mật")}
+                  </a>
+                  {bi(".", " của VocabApp.")}
+                </label>
+              </div>
+
+              {/* Main CTA Button */}
+              <div className="pt-2">
+                <button
+                  className="w-full h-[54px] rounded-full bg-accent-forest hover:bg-primary-container text-on-primary hover:text-accent-forest font-label-lg text-label-lg font-bold flex items-center justify-center gap-2 transition-all duration-200 active:scale-[0.98] shadow-md group disabled:opacity-60 cursor-pointer"
+                  disabled={isLoading || isGoogleLoading}
+                  type="submit"
+                >
+                  {isLoading ? (
+                    <div className="w-5 h-5 border-2 border-on-primary border-t-transparent rounded-full animate-spin" />
+                  ) : (
+                    <>
+                      <span>{bi("Create Account & Get 100 Coins", "Tạo tài khoản & Nhận 100 Xu")}</span>
+                      <span className="material-symbols-outlined text-[20px] transition-transform duration-200 group-hover:translate-x-1">
+                        arrow_forward
+                      </span>
+                    </>
+                  )}
+                </button>
+              </div>
             </form>
+
+            {/* Form Footer Link */}
+            <div className="text-center pt-2">
+              <p className="font-body-sm text-body-sm text-text-muted">
+                {bi("Already have an account?", "Đã có tài khoản?")}
+                <Link
+                  className="text-primary hover:text-accent-forest font-bold transition-colors ml-1"
+                  href={`/login${next !== "/" ? `?next=${encodeURIComponent(next)}` : ""}`}
+                >
+                  {bi("Sign in now", "Đăng nhập ngay")}
+                </Link>
+              </p>
+            </div>
           </div>
 
-          {/* Footer Note */}
-          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
-            Đã có tài khoản?{" "}
-            <Link
-              href={`/login${next !== "/" ? `?next=${encodeURIComponent(next)}` : ""}`}
-              className="font-bold text-emerald-600 dark:text-emerald-400 hover:underline"
-            >
-              Đăng nhập ngay
-            </Link>
+          {/* Micro Security Assurance Tag */}
+          <div className="pt-8 flex items-center justify-center sm:justify-start gap-4 text-text-muted">
+            <div className="flex items-center gap-1.5 font-label-sm text-label-sm">
+              <span className="material-symbols-outlined text-[16px] text-tertiary">verified_user</span>
+              <span>{bi("AES-256 Encryption", "Mã hóa AES-256")}</span>
+            </div>
+            <span className="w-1 h-1 rounded-full bg-hairline-border" />
+            <div className="flex items-center gap-1.5 font-label-sm text-label-sm">
+              <span className="material-symbols-outlined text-[16px] text-tertiary">check_circle</span>
+              <span>{bi("No spam emails", "Không gửi thư rác")}</span>
+            </div>
           </div>
         </div>
 
-        {/* ========================================================================= */}
-        {/* CỘT PHẢI: VISUAL PREVIEW VỀ LEITNER 6 CẤP ĐỘ & STREAK (UI-UX-PRO-MAX) */}
-        {/* ========================================================================= */}
-        <div className="hidden lg:flex lg:col-span-5 bg-[#0B101B] border-l border-slate-800 p-8 xl:p-10 flex-col justify-between text-white relative isolate overflow-hidden">
-          <div className="absolute top-0 right-0 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none -z-10" />
+        {/* Right Column: Learning Value Showcase & Social Proof */}
+        <div className="w-full lg:w-[42%] bg-accent-forest text-on-primary p-6 sm:p-10 lg:p-12 flex flex-col justify-between relative overflow-hidden">
+          {/* Ambient Radial Glow Accent */}
+          <div className="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-primary-container/10 blur-3xl pointer-events-none" />
+          <div className="absolute -bottom-24 -left-24 w-80 h-80 rounded-full bg-tertiary-container/10 blur-3xl pointer-events-none" />
 
-          {/* Top Motivator Pill */}
-          <div className="space-y-4">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-emerald-950/60 border border-emerald-800/80 text-emerald-300 shadow-2xs">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-              <span>Dữ liệu học tập cá nhân hóa</span>
+          <div className="relative z-10 space-y-8">
+            {/* Security & Personalization Badge */}
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface-card/10 backdrop-blur-md text-primary-container font-label-sm text-label-sm font-semibold tracking-wide">
+              <span className="material-symbols-outlined text-[16px]">verified</span>
+              <span>{bi("Personalized Learning Data", "Dữ liệu học tập cá nhân hóa")}</span>
             </div>
 
-            <h3 className="text-xl xl:text-2xl font-black font-display tracking-tight text-slate-100 leading-snug">
-              Xây dựng phản xạ từ vựng bền vững không ngắt quãng.
-            </h3>
-            <p className="text-xs text-slate-400 leading-relaxed">
-              Toàn bộ tiến độ học từ vựng, điểm ngữ pháp và bài luyện viết IELTS của bạn được bảo mật riêng tư với Row Level Security.
-            </p>
-          </div>
-
-          {/* Central Visual: Leitner 6 Pillars Micro Preview */}
-          <div className="my-6 p-5 rounded-2xl bg-slate-900/90 border border-slate-800/90 space-y-4 shadow-xl">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-bold text-slate-300 flex items-center gap-1.5">
-                <Layers className="h-3.5 w-3.5 text-emerald-400" />
-                <span>Tiến trình 6 Cấp độ Leitner</span>
-              </span>
-              <span className="font-mono text-emerald-400 font-bold text-[11px]">84% Thuộc vững</span>
+            {/* Section Main Pitch */}
+            <div className="space-y-3">
+              <h2 className="font-headline-lg text-headline-lg text-on-primary font-extrabold tracking-tight leading-snug">
+                {bi(
+                  "Build lasting vocabulary reflexes without interruption.",
+                  "Xây dựng phản xạ từ vựng bền vững không ngắt quãng."
+                )}
+              </h2>
+              <p className="font-body-md text-body-md text-surface-variant font-normal leading-relaxed">
+                {bi(
+                  "All your vocabulary progress, grammar scores, and IELTS writing essays are privately protected with Row Level Security.",
+                  "Toàn bộ tiến độ học từ vựng, điểm ngữ pháp và bài luyện viết IELTS của bạn được bảo mật riêng tư với Row Level Security."
+                )}
+              </p>
             </div>
 
-            <div className="grid grid-cols-6 gap-1.5 items-end h-24 pt-2">
-              {[
-                { lv: "Lv.0", h: "h-8", bg: "bg-slate-700", label: "Mới" },
-                { lv: "Lv.1", h: "h-11", bg: "bg-amber-600", label: "Nhớ" },
-                { lv: "Lv.2", h: "h-14", bg: "bg-amber-500", label: "Ổn" },
-                { lv: "Lv.3", h: "h-17", bg: "bg-sky-500", label: "Chắc" },
-                { lv: "Lv.4", h: "h-20", bg: "bg-violet-500", label: "Vững" },
-                { lv: "Lv.5", h: "h-24", bg: "bg-emerald-500", label: "Thuộc" },
-              ].map((item, idx) => (
-                <div key={idx} className="flex flex-col items-center gap-1.5 h-full justify-end">
-                  <div className={`w-full ${item.h} ${item.bg} rounded-lg shadow-xs transition-all duration-300`} />
-                  <span className="text-[9px] font-mono font-bold text-slate-400">{item.lv}</span>
+            {/* Leitner Memory 6-Level Progression Card */}
+            <div className="rounded-2xl bg-surface-card/10 backdrop-blur-md p-5 space-y-5 border border-white/5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="material-symbols-outlined text-primary-container text-[20px]">layers</span>
+                  <span className="font-label-md text-label-md font-bold text-on-primary">
+                    {bi("6-Level Leitner Progression", "Tiến trình 6 Cấp độ Leitner")}
+                  </span>
                 </div>
-              ))}
-            </div>
-
-            {/* Streak & Coin Perks Strip */}
-            <div className="pt-3 border-t border-slate-800 flex items-center justify-between text-xs">
-              <div className="flex items-center gap-1.5 font-bold text-amber-400">
-                <Flame className="h-4 w-4 fill-amber-500" />
-                <span>Streak ngày 12</span>
+                <span className="font-label-sm text-label-sm font-extrabold px-2.5 py-0.5 rounded-full bg-primary-container/20 text-accent-electric">
+                  {bi("84% Mastered", "84% Thuộc vững")}
+                </span>
               </div>
-              <div className="flex items-center gap-1.5 font-mono text-slate-300">
-                <Coins className="h-3.5 w-3.5 text-amber-400" />
-                <span>+100 Xu tân thủ</span>
+
+              {/* Bar Chart Representation (Lv.0 to Lv.5) */}
+              <div className="pt-2">
+                <div className="h-28 flex items-end justify-between gap-2.5 px-2">
+                  {/* Lv 0 */}
+                  <div className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group">
+                    <div className="w-full bg-surface-variant/30 rounded-t-md h-[25%] transition-all group-hover:opacity-90" />
+                    <span className="font-label-sm text-[10px] text-surface-variant">Lv.0</span>
+                  </div>
+                  {/* Lv 1 */}
+                  <div className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group">
+                    <div className="w-full bg-secondary-fixed-dim rounded-t-md h-[45%] transition-all group-hover:opacity-90" />
+                    <span className="font-label-sm text-[10px] text-surface-variant">Lv.1</span>
+                  </div>
+                  {/* Lv 2 */}
+                  <div className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group">
+                    <div className="w-full bg-[#f59e0b] rounded-t-md h-[60%] transition-all group-hover:opacity-90" />
+                    <span className="font-label-sm text-[10px] text-surface-variant">Lv.2</span>
+                  </div>
+                  {/* Lv 3 */}
+                  <div className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group">
+                    <div className="w-full bg-surface-variant/20 rounded-t-md h-[15%] transition-all group-hover:opacity-90" />
+                    <span className="font-label-sm text-[10px] text-surface-variant">Lv.3</span>
+                  </div>
+                  {/* Lv 4 */}
+                  <div className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group">
+                    <div className="w-full bg-[#a855f7] rounded-t-md h-[78%] transition-all group-hover:opacity-90" />
+                    <span className="font-label-sm text-[10px] text-surface-variant">Lv.4</span>
+                  </div>
+                  {/* Lv 5 (Max mastered) */}
+                  <div className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group">
+                    <div className="w-full bg-accent-electric rounded-t-md h-[95%] shadow-[0_0_12px_rgba(34,235,128,0.4)] transition-all group-hover:opacity-90" />
+                    <span className="font-label-sm text-[10px] text-accent-electric font-bold">Lv.5</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Footer Metrics inside Leitner widget */}
+              <div className="pt-2 flex items-center justify-between font-label-sm text-label-sm text-surface-variant">
+                <div className="flex items-center gap-1.5 font-bold text-on-primary">
+                  <span className="material-symbols-outlined text-error text-[18px]">local_fire_department</span>
+                  <span>{bi("12-Day Streak", "Streak ngày 12")}</span>
+                </div>
+                <div className="flex items-center gap-1.5 text-primary-container font-semibold">
+                  <span className="material-symbols-outlined text-[18px]">monetization_on</span>
+                  <span>{bi("+100 Starter Coins", "+100 Xu tân thủ")}</span>
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Bottom Social Proof */}
-          <div className="p-4 rounded-2xl bg-slate-900/50 border border-slate-800/80 text-xs space-y-2">
-            <p className="italic text-slate-300 leading-relaxed">
-              "Phương pháp game phản xạ giúp mình thuộc hơn 600 từ vựng C1 chỉ trong vòng 3 tuần để kịp kỳ thi IELTS."
-            </p>
-            <div className="flex items-center gap-2 pt-1">
-              <div className="h-6 w-6 rounded-full bg-emerald-600 text-[10px] font-bold flex items-center justify-center text-white">
-                MT
+          {/* Social Proof / Testimonial Box */}
+          <div className="relative z-10 mt-8 pt-4">
+            <div className="rounded-2xl bg-surface-card/10 backdrop-blur-md p-5 space-y-3 border border-white/5">
+              <p className="font-body-sm text-body-sm text-on-primary italic leading-relaxed">
+                {bi(
+                  "“The reflex game method helped me memorize over 600 C1 vocabulary words in just 3 weeks before my IELTS exam.”",
+                  "“Phương pháp game phản xạ giúp mình thuộc hơn 600 từ vựng C1 chỉ trong vòng 3 tuần để kịp kỳ thi IELTS.”"
+                )}
+              </p>
+              <div className="flex items-center gap-3 pt-1">
+                <div className="w-9 h-9 rounded-full bg-tertiary-container text-on-tertiary-container font-bold text-xs flex items-center justify-center shadow-xs">
+                  MT
+                </div>
+                <div>
+                  <p className="font-label-md text-label-md font-bold text-on-primary">Minh Tuan</p>
+                  <div className="flex items-center gap-1.5 text-accent-electric font-label-sm text-[11px]">
+                    <span>IELTS 7.5 Overall</span>
+                    <span className="w-1 h-1 rounded-full bg-surface-variant" />
+                    <span className="text-surface-variant">{bi("Hanoi", "Hà Nội")}</span>
+                  </div>
+                </div>
               </div>
-              <span className="font-semibold text-slate-200">Minh Tuấn</span>
-              <span className="text-slate-500">•</span>
-              <span className="text-[11px] text-emerald-400 font-mono font-bold">IELTS 7.5</span>
             </div>
           </div>
         </div>
@@ -408,8 +618,8 @@ export default function SignupPage() {
   return (
     <React.Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#0B101B]">
-          <div className="h-8 w-8 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin" />
+        <div className="min-h-[60vh] flex items-center justify-center">
+          <div className="w-8 h-8 rounded-full border-2 border-primary-container border-t-accent-forest animate-spin" />
         </div>
       }
     >

@@ -6,6 +6,7 @@ import { Volume2, Check, X, Sparkles, RotateCw, Clock, ArrowRight } from "lucide
 import { KeyboardBadge } from "./keyboard-badge";
 import { cn } from "@/lib/utils";
 import { getButtonIntervalPreview, SrsRating } from "@/lib/srs-engine";
+import { useI18n } from "@/lib/i18n";
 
 export interface FlashcardData {
   id: string;
@@ -16,6 +17,7 @@ export interface FlashcardData {
   meaning: string;
   exampleEn?: string;
   exampleVi?: string;
+  imageUrl?: string;
   srsLevel: number;
   lastReviewedAt?: string;
   nextReviewDate?: string;
@@ -36,6 +38,7 @@ export function Flashcard3D({
   onExit,
   className,
 }: Flashcard3DProps) {
+  const { locale, bi } = useI18n();
   const [isFlipped, setIsFlipped] = React.useState(false);
 
   // Tự động quay về mặt trước khi đổi sang thẻ từ vựng mới
@@ -45,8 +48,8 @@ export function Flashcard3D({
 
   // Khoảng thời gian dự kiến hiển thị trên 4 nút
   const intervals = React.useMemo(() => {
-    return getButtonIntervalPreview(card.srsLevel);
-  }, [card.srsLevel]);
+    return getButtonIntervalPreview(card.srsLevel, locale);
+  }, [card.srsLevel, locale]);
 
   // Lắng nghe bàn phím (Keyboard-First Ergonomics chuẩn Anki)
   React.useEffect(() => {
@@ -140,7 +143,7 @@ export function Flashcard3D({
             <div className="flex justify-between items-center">
               <div className="flex items-center gap-2">
                 <span className="px-3 py-1 rounded-full text-xs font-mono font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 shadow-2xs">
-                  Cấp độ {card.srsLevel}
+                  {bi(`Level ${card.srsLevel}`, `Cấp độ ${card.srsLevel}`)}
                 </span>
                 {card.partOfSpeech && (
                   <span className="text-xs font-mono font-semibold text-slate-400 dark:text-slate-500">
@@ -156,7 +159,7 @@ export function Flashcard3D({
                   e.stopPropagation();
                   onPlayAudio?.();
                 }}
-                title="Nghe phát âm (Phím S)"
+                title={bi("Listen to pronunciation (Key S)", "Nghe phát âm (Phím S)")}
               >
                 <Volume2 className="h-4 w-4" />
               </button>
@@ -196,7 +199,7 @@ export function Flashcard3D({
             <div className="flex justify-between items-center">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100/80 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border border-emerald-300/80 dark:border-emerald-700/60 shadow-2xs">
                 <Sparkles className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span>Bản dịch nghĩa chuẩn xác</span>
+                <span>{bi("Definition & Meaning", "Bản dịch nghĩa chuẩn xác")}</span>
               </span>
 
               <button
@@ -206,7 +209,7 @@ export function Flashcard3D({
                   e.stopPropagation();
                   onPlayAudio?.();
                 }}
-                title="Nghe phát âm (Phím S)"
+                title={bi("Listen to pronunciation (Key S)", "Nghe phát âm (Phím S)")}
               >
                 <Volume2 className="h-4 w-4" />
               </button>
@@ -214,12 +217,22 @@ export function Flashcard3D({
 
             {/* Meaning & Vietnamese Translation */}
             <div className="text-center space-y-3 px-4 py-2">
+              {card.imageUrl && (
+                <div className="flex justify-center">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={card.imageUrl}
+                    alt={card.word}
+                    className="max-h-32 sm:max-h-36 max-w-full rounded-xl object-contain border border-emerald-200/70 dark:border-emerald-800/60 shadow-xs bg-white/70 dark:bg-slate-900/50"
+                  />
+                </div>
+              )}
               <h3 className="text-2xl sm:text-3xl font-extrabold text-emerald-700 dark:text-emerald-300 font-display leading-snug">
                 {card.meaning}
               </h3>
               {card.exampleVi && (
                 <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium italic">
-                  Dịch câu: "{card.exampleVi}"
+                  {bi("Translation:", "Dịch câu:")} "{card.exampleVi}"
                 </p>
               )}
             </div>
@@ -227,7 +240,7 @@ export function Flashcard3D({
             {/* Grade Hint */}
             <div className="text-center">
               <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                Chọn mức độ nhớ bên dưới để đặt lịch ôn tập
+                {bi("Rate your recall below to schedule your next review", "Chọn mức độ nhớ bên dưới để đặt lịch ôn tập")}
               </span>
             </div>
           </div>
@@ -255,7 +268,7 @@ export function Flashcard3D({
                 className="w-full py-3.5 px-6 rounded-2xl bg-white dark:bg-[#121826] hover:bg-emerald-50/70 dark:hover:bg-emerald-950/40 border-2 border-dashed border-emerald-400/80 dark:border-emerald-600/60 text-emerald-700 dark:text-emerald-300 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all shadow-xs group"
               >
                 <RotateCw className="h-4 w-4 text-emerald-600 group-hover:rotate-180 transition-transform duration-300" />
-                <span>Nhấn phím Space để lật thẻ</span>
+                <span>{bi("Press Space to flip card", "Nhấn phím Space để lật thẻ")}</span>
                 <KeyboardBadge shortcut="Space" className="bg-emerald-100 dark:bg-emerald-900 text-emerald-900 dark:text-emerald-100 border-emerald-300 ml-1" />
               </button>
             </motion.div>
@@ -283,7 +296,7 @@ export function Flashcard3D({
                     {intervals.again}
                   </span>
                   <div className="flex items-center gap-1 font-bold text-xs">
-                    <span>Quên</span>
+                    <span>{bi("Again", "Quên")}</span>
                     <KeyboardBadge shortcut="1" className="bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-200 border-rose-300" />
                   </div>
                 </button>
@@ -301,7 +314,7 @@ export function Flashcard3D({
                     {intervals.hard}
                   </span>
                   <div className="flex items-center gap-1 font-bold text-xs">
-                    <span>Khó</span>
+                    <span>{bi("Hard", "Khó")}</span>
                     <KeyboardBadge shortcut="2" className="bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 border-amber-300" />
                   </div>
                 </button>
@@ -319,7 +332,7 @@ export function Flashcard3D({
                     {intervals.good}
                   </span>
                   <div className="flex items-center gap-1 font-bold text-xs">
-                    <span>Tốt</span>
+                    <span>{bi("Good", "Tốt")}</span>
                     <KeyboardBadge shortcut="3" className="bg-emerald-800/80 text-white border-emerald-500" />
                   </div>
                 </button>
@@ -337,7 +350,7 @@ export function Flashcard3D({
                     {intervals.easy}
                   </span>
                   <div className="flex items-center gap-1 font-bold text-xs">
-                    <span>Dễ</span>
+                    <span>{bi("Easy", "Dễ")}</span>
                     <KeyboardBadge shortcut="4" className="bg-sky-800/80 text-white border-sky-500" />
                   </div>
                 </button>

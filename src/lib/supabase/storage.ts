@@ -1,6 +1,6 @@
 import { createClient } from "@/utils/supabase/client";
 
-export type StorageBucket = "avatars" | "media";
+export type StorageBucket = "avatars" | "media" | "card-images";
 export type MediaFolder = "audio" | "shop" | "lessons" | "datasets";
 
 function sanitizeFileName(name: string): string {
@@ -71,6 +71,34 @@ export async function uploadMediaAsset(
   return {
     path,
     publicUrl: getPublicStorageUrl("media", path),
+  };
+}
+
+/**
+ * Upload ảnh minh họa cho thẻ từ vựng vào bucket "card-images" (path: <userId>/<timestamp>-<name>).
+ */
+export async function uploadCardImage(
+  userId: string,
+  file: File | Blob,
+  fileName = "word-image.webp"
+): Promise<{ path: string; publicUrl: string }> {
+  const supabase = createClient();
+  const safeName = sanitizeFileName(fileName);
+  const path = `${userId}/${Date.now()}-${safeName}`;
+
+  const { error } = await supabase.storage.from("card-images").upload(path, file, {
+    cacheControl: "31536000",
+    upsert: false,
+    contentType: file.type || "image/webp",
+  });
+
+  if (error) {
+    throw new Error(`Upload ảnh từ vựng thất bại: ${error.message}`);
+  }
+
+  return {
+    path,
+    publicUrl: getPublicStorageUrl("card-images", path),
   };
 }
 
