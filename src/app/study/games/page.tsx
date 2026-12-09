@@ -12,6 +12,7 @@ import { getTodayString, isCardDue } from "@/lib/srs-engine";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/components/auth/auth-provider";
 import { SessionReviewTable } from "@/components/study/session-review-table";
+import { PreGameSetupCard } from "@/components/study/pre-game-setup-card";
 
 const SESSION_SIZE_PRESETS: SessionWordCount[] = [5, 10, 15, 20, "all"];
 
@@ -168,6 +169,7 @@ function GamesHubContent() {
     setPreferredSessionSize,
     startSession,
     answerQuestion,
+    recordMatchingMistake,
     useHint,
     tickTimer,
     loseLife,
@@ -212,6 +214,15 @@ function GamesHubContent() {
   const [isSelectingMode, setIsSelectingMode] = React.useState<boolean>(
     !searchParams.get("mode")
   );
+  const [pendingSetupMode, setPendingSetupMode] = React.useState<GameMode | null>(null);
+
+  const handleRequestModeSetup = React.useCallback((modeToSetup: GameMode) => {
+    soundFX.playClick();
+    setActiveMode(modeToSetup);
+    setPendingSetupMode(modeToSetup);
+    setIsSelectingMode(false);
+    setDeckDropdownOpen(false);
+  }, []);
 
   const [deckDropdownOpen, setDeckDropdownOpen] = React.useState(false);
   const dropdownRef = React.useRef<HTMLDivElement>(null);
@@ -294,6 +305,7 @@ function GamesHubContent() {
       setActiveMode(modeToLaunch);
       setSelectedDeckId(deckIdToUse);
       setIsSelectingMode(false);
+      setPendingSetupMode(null);
       setTypedInput("");
       setIsFlashcardFlipped(false);
       setDeckDropdownOpen(false);
@@ -309,9 +321,12 @@ function GamesHubContent() {
       if (pool.length === 0) return;
 
       let selectedQuestions: CardItem[] = [];
+      const isRetry = Boolean(customCards && customCards.length > 0);
 
-      if (customCards) {
-        selectedQuestions = [...customCards].sort(() => 0.5 - Math.random());
+      if (customCards && customCards.length > 0) {
+        // Loại bỏ trùng lặp theo id và chỉ ôn đúng danh sách từ sai được truyền vào
+        const uniqueWrong = Array.from(new Map(customCards.map((c) => [c.id, c])).values());
+        selectedQuestions = uniqueWrong.sort(() => 0.5 - Math.random());
       } else {
         // Ưu tiên thẻ đến hạn / quá hạn / mới (Level 0) trước, rồi mới lấy ngẫu nhiên các thẻ còn lại
         const todayStr = getTodayString();
@@ -343,20 +358,31 @@ function GamesHubContent() {
         }
       }
 
-      startSession(modeToLaunch, selectedQuestions);
-      router.replace(
-        `/study/games?mode=${modeToLaunch}&deckId=${deckIdToUse}&count=${countToUse}`,
-        { scroll: false }
-      );
+      startSession(modeToLaunch, selectedQuestions, { isRetrySession: isRetry });
+
+      // Không ghi đè URL query ?count=... khi đang Retry danh sách từ sai (tránh re-sync lại toàn bộ bộ từ)
+      if (!isRetry) {
+        router.replace(
+          `/study/games?mode=${modeToLaunch}&deckId=${deckIdToUse}&count=${countToUse}`,
+          { scroll: false }
+        );
+      }
     },
     [allGlobalCards, decks, selectedDeckId, sessionWordCount, startSession, router]
   );
 
-  // Mount effect
+  // Mount effect: show Pre-Game Setup when ?mode= is opened directly (unless ?autostart=1 from SelectGameModeModal)
   React.useEffect(() => {
     const paramMode = searchParams.get("mode") as GameMode | null;
+    const autoStart = searchParams.get("autostart") === "1";
     if (paramMode && CORE_GAME_MODES.some((m) => m.id === paramMode)) {
-      handleLaunchGame(paramMode, selectedDeckId);
+      if (autoStart) {
+        handleLaunchGame(paramMode, selectedDeckId);
+      } else {
+        setActiveMode(paramMode);
+        setPendingSetupMode(paramMode);
+        setIsSelectingMode(false);
+      }
     } else if (!session) {
       setIsSelectingMode(true);
     }
@@ -389,13 +415,13 @@ function GamesHubContent() {
           targetCard.scrollIntoView({ behavior: "smooth", block: "center" });
         }
         setTimeout(() => {
-          handleLaunchGame(keyMap[key], selectedDeckId);
+          handleRequestModeSetup(keyMap[key]);
         }, 150);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isSelectingMode, handleLaunchGame, selectedDeckId]);
+  }, [isSelectingMode, handleRequestModeSetup]);
 
   // Track session start timestamp for real average reflex speed calculation
   React.useEffect(() => {
@@ -452,16 +478,16 @@ function GamesHubContent() {
     logStudySession,
   ]);
 
-  // Timer: 30s countdown for timed modes
+  // Timer: 30s countdown for timed modes (only while actively playing, never on Setup or Hub)
   React.useEffect(() => {
-    if (!session || session.isFinished) return;
+    if (!session || session.isFinished || isSelectingMode || pendingSetupMode) return;
     if (session.mode === "quiz" || session.mode === "matching") {
       const interval = setInterval(() => {
         tickTimer();
       }, 1000);
       return () => clearInterval(interval);
     }
-  }, [session?.isFinished, session?.mode, tickTimer]);
+  }, [session?.isFinished, session?.mode, isSelectingMode, pendingSetupMode, tickTimer]);
 
   const currentCard = session?.questions[session?.currentIndex ?? 0];
 
@@ -577,6 +603,10 @@ function GamesHubContent() {
       answerQuestion(true, { cardId: enId });
     } else {
       soundFX.playWrong();
+      const missedCard = session?.questions.find((q) => q.id === enId);
+      if (missedCard) {
+        recordMatchingMistake(missedCard);
+      }
       loseLife();
       setSelectedEnglishId(null);
       setSelectedMeaningId(null);
@@ -623,7 +653,9 @@ function GamesHubContent() {
   const handleRetryWrongCards = () => {
     if (!session || !session.wrongCards || session.wrongCards.length === 0) return;
     soundFX.playClick();
-    handleLaunchGame(activeMode, selectedDeckId, session.wrongCards);
+    const cardsToRetry = [...session.wrongCards];
+    const retryMode = session.mode;
+    handleLaunchGame(retryMode, selectedDeckId, cardsToRetry);
   };
 
   const accuracyPercent = React.useMemo(() => {
@@ -808,7 +840,7 @@ function GamesHubContent() {
               <button
                 key={m.id}
                 type="button"
-                onClick={() => handleLaunchGame(m.id, selectedDeckId)}
+                onClick={() => handleRequestModeSetup(m.id)}
                 className={`shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-full transition-colors group cursor-pointer ${
                   isFeatured
                     ? "bg-accent-forest text-on-primary hover:bg-accent-forest/90 font-label-md text-label-md"
@@ -899,7 +931,7 @@ function GamesHubContent() {
             {/* CARD 1: FLASHCARD PHẢN XẠ */}
             <article
               id="mode-1"
-              onClick={() => handleLaunchGame("flashcard", selectedDeckId)}
+              onClick={() => handleRequestModeSetup("flashcard")}
               className="group bg-surface-card rounded-3xl p-space-lg flex flex-col justify-between shadow-xs hover:shadow-xl transition-all duration-300 relative overflow-hidden border border-hairline-border cursor-pointer"
             >
               <div className="space-y-4">
@@ -964,7 +996,7 @@ function GamesHubContent() {
             {/* CARD 2: 4-CHOICE QUIZ */}
             <article
               id="mode-2"
-              onClick={() => handleLaunchGame("quiz", selectedDeckId)}
+              onClick={() => handleRequestModeSetup("quiz")}
               className="group bg-surface-card rounded-3xl p-space-lg flex flex-col justify-between shadow-xs hover:shadow-xl transition-all duration-300 relative overflow-hidden border border-hairline-border cursor-pointer"
             >
               <div className="space-y-4">
@@ -1026,7 +1058,7 @@ function GamesHubContent() {
             {/* CARD 3: SPEED MATCHING */}
             <article
               id="mode-3"
-              onClick={() => handleLaunchGame("matching", selectedDeckId)}
+              onClick={() => handleRequestModeSetup("matching")}
               className="group bg-surface-card rounded-3xl p-space-lg flex flex-col justify-between shadow-xs hover:shadow-xl transition-all duration-300 relative overflow-hidden border border-hairline-border cursor-pointer"
             >
               <div className="space-y-4">
@@ -1089,7 +1121,7 @@ function GamesHubContent() {
             {/* CARD 4: CONTEXT TYPING */}
             <article
               id="mode-4"
-              onClick={() => handleLaunchGame("typing", selectedDeckId)}
+              onClick={() => handleRequestModeSetup("typing")}
               className="group bg-surface-card rounded-3xl p-space-lg flex flex-col justify-between shadow-xs hover:shadow-xl transition-all duration-300 relative overflow-hidden border border-hairline-border cursor-pointer"
             >
               <div className="space-y-4">
@@ -1156,7 +1188,7 @@ function GamesHubContent() {
             {/* CARD 5: LISTENING DICTATION */}
             <article
               id="mode-5"
-              onClick={() => handleLaunchGame("listening", selectedDeckId)}
+              onClick={() => handleRequestModeSetup("listening")}
               className="group bg-surface-card rounded-3xl p-space-lg flex flex-col justify-between shadow-xs hover:shadow-xl transition-all duration-300 relative overflow-hidden border border-hairline-border cursor-pointer"
             >
               <div className="space-y-4">
@@ -1231,7 +1263,7 @@ function GamesHubContent() {
             {/* CARD 6: MIXED CHALLENGE */}
             <article
               id="mode-6"
-              onClick={() => handleLaunchGame("mixed", selectedDeckId)}
+              onClick={() => handleRequestModeSetup("mixed")}
               className="group bg-accent-forest text-on-primary rounded-3xl p-space-lg flex flex-col justify-between shadow-xl relative overflow-hidden transition-all duration-300 hover:scale-[1.01] cursor-pointer"
             >
               <div className="absolute -top-12 -right-12 w-48 h-48 rounded-full bg-primary-container/20 blur-3xl pointer-events-none" />
@@ -1342,16 +1374,44 @@ function GamesHubContent() {
       )}
 
       {/* ========================================================================= */}
+      {/* 4B. PRE-GAME WORD COUNT & DECK SETUP STEP */}
+      {/* ========================================================================= */}
+      {!isSelectingMode && pendingSetupMode && (
+        <PreGameSetupCard
+          modeInfo={localizedModes.find((m) => m.id === pendingSetupMode) || localizedModes[0]}
+          decks={decks}
+          selectedDeckId={selectedDeckId}
+          onSelectDeck={(deckId) => setSelectedDeckId(deckId)}
+          sessionWordCount={sessionWordCount}
+          onSelectWordCount={handleSelectSessionWordCount}
+          onStart={() => handleLaunchGame(pendingSetupMode, selectedDeckId)}
+          onBack={() => {
+            setPendingSetupMode(null);
+            setIsSelectingMode(true);
+          }}
+        />
+      )}
+
+      {/* ========================================================================= */}
       {/* 5. ACTIVE GAME PLAY HUD & MINIGAME STAGE */}
       {/* ========================================================================= */}
-      {currentDeckCards.length > 0 && !isSelectingMode && session && !session.isFinished && (
+      {currentDeckCards.length > 0 && !isSelectingMode && !pendingSetupMode && session && !session.isFinished && (
         <div className="bg-surface-card rounded-[28px] p-6 sm:p-10 border border-hairline-border shadow-xl space-y-8 relative overflow-hidden">
           {/* Top Stage HUD Bar */}
           <div className="flex items-center justify-between flex-wrap gap-4 border-b border-hairline-border pb-5">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 flex-wrap">
               <span className="px-3 py-1 rounded-full bg-surface-subtle text-accent-forest font-label-sm text-label-sm font-bold uppercase">
                 {localizedModes.find((m) => m.id === session.mode)?.name}
               </span>
+              {session.isRetrySession && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-error-container text-on-error-container font-label-sm text-xs font-bold">
+                  <span className="material-symbols-outlined text-[14px]">replay</span>
+                  {bi(
+                    `Retry Wrong (${session.questions.length})`,
+                    `Ôn lại từ sai (${session.questions.length})`
+                  )}
+                </span>
+              )}
               <span className="font-mono text-body-sm font-bold text-accent-forest">
                 {bi("Question", "Câu")} <strong className="text-primary">{session.currentIndex + 1}</strong> /{" "}
                 {session.questions.length}
@@ -1819,7 +1879,7 @@ function GamesHubContent() {
       {/* ========================================================================= */}
       {/* 6. FINISHED SESSION RESULT SCREEN */}
       {/* ========================================================================= */}
-      {session && session.isFinished && (
+      {!isSelectingMode && !pendingSetupMode && session && session.isFinished && (
         <div className="bg-surface-card rounded-[28px] p-6 sm:p-10 border border-hairline-border shadow-xl space-y-6 text-center max-w-4xl mx-auto animate-in fade-in">
           <div className="w-20 h-20 rounded-full bg-primary-container text-accent-forest flex items-center justify-center mx-auto shadow-md">
             <span className="material-symbols-outlined text-[40px]">trophy</span>

@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { soundFX } from "@/lib/audio";
 import { calculateSrsRating, getTodayString, type SrsRating } from "@/lib/srs-engine";
+import { computeStreakFromLogs } from "@/lib/analytics/study-stats";
 import type { StudyLogItem } from "@/lib/supabase/progress-sync";
 import { useSrsSaver } from "./use-srs-saver";
 
@@ -60,6 +61,7 @@ interface GameSessionState {
   sessionCoins: number;
   isFinished: boolean;
   rewardClaimed: boolean;
+  isRetrySession?: boolean;
   lives: number; // Dành cho Game Nối từ (Khởi đầu 5 lives)
   timeRemaining: number; // Đếm ngược 30s cho Quiz / Matching
   hintsUsed: number;
@@ -97,8 +99,9 @@ interface UserEconomyState {
   resetUserProgress: () => void;
   equipTheme: (theme: "default" | "cyberpunk" | "paper" | "midnight") => void;
   buyTheme: (themeId: string, costCoins: number) => boolean;
-  startSession: (mode: GameMode, cards: CardItem[]) => void;
+  startSession: (mode: GameMode, cards: CardItem[], options?: { isRetrySession?: boolean }) => void;
   answerQuestion: (isCorrect: boolean, optionsOrLevel?: number | AnswerQuestionOptions) => void;
+  recordMatchingMistake: (card: CardItem) => void;
   useHint: () => number;
   tickTimer: () => void;
   loseLife: () => void;
@@ -163,9 +166,13 @@ export const useGameStore = create<UserEconomyState>()(
         const reviewedToday = logs
           .filter((l) => l.activity_date === today)
           .reduce((sum, l) => sum + (l.words_reviewed || 0), 0);
+        const streakInfo = computeStreakFromLogs(logs);
         set({
           studyLogs: logs,
           dailyReviewedCount: reviewedToday,
+          currentStreak: streakInfo.currentStreak,
+          longestStreak: streakInfo.longestStreak,
+          lastActiveDate: streakInfo.lastStudyDate,
         });
       },
 
@@ -176,9 +183,13 @@ export const useGameStore = create<UserEconomyState>()(
           const reviewedToday = nextLogs
             .filter((l) => l.activity_date === today)
             .reduce((sum, l) => sum + (l.words_reviewed || 0), 0);
+          const streakInfo = computeStreakFromLogs(nextLogs);
           return {
             studyLogs: nextLogs,
             dailyReviewedCount: reviewedToday,
+            currentStreak: streakInfo.currentStreak,
+            longestStreak: Math.max(state.longestStreak, streakInfo.longestStreak),
+            lastActiveDate: streakInfo.lastStudyDate,
           };
         });
       },
@@ -213,7 +224,7 @@ export const useGameStore = create<UserEconomyState>()(
         return true;
       },
 
-      startSession: (mode, cards) => {
+      startSession: (mode, cards, options) => {
         set({
           session: {
             sessionId: `sess_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -227,12 +238,26 @@ export const useGameStore = create<UserEconomyState>()(
             sessionCoins: 0,
             isFinished: false,
             rewardClaimed: false,
+            isRetrySession: Boolean(options?.isRetrySession),
             lives: 5,
             timeRemaining: 30,
             hintsUsed: 0,
             srsLevelChanges: {},
             wrongCards: [],
             results: [],
+          },
+        });
+      },
+
+      recordMatchingMistake: (card) => {
+        const { session } = get();
+        if (!session || session.isFinished) return;
+        const already = (session.wrongCards || []).some((c) => c.id === card.id);
+        if (already) return;
+        set({
+          session: {
+            ...session,
+            wrongCards: [...(session.wrongCards || []), card],
           },
         });
       },

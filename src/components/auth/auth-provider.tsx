@@ -12,6 +12,7 @@ import {
   type StudyLogItem,
 } from "@/lib/supabase/progress-sync";
 import { fetchUserDecksAndCards } from "@/lib/supabase/decks-sync";
+import { computeStreakFromLogs } from "@/lib/analytics/study-stats";
 
 export interface UserProfile {
   id: string;
@@ -121,6 +122,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         useSrsSaver.getState().hydrateSrsFromRemote(currentUser.id, srsRows);
         useGameStore.getState().setStudyLogs(logs);
+
+        // Chuẩn hóa streak theo study_logs thật (sửa lỗi tài khoản mới bị trigger cũ gắn streak = 1 khi 0 từ)
+        const realStreak = computeStreakFromLogs(logs);
+        setProfile((prev) =>
+          prev
+            ? {
+                ...prev,
+                streak_count: realStreak.currentStreak,
+                longest_streak: realStreak.longestStreak,
+                last_study_date: realStreak.lastStudyDate,
+              }
+            : prev
+        );
+
+        if (
+          data &&
+          !error &&
+          (data.streak_count !== realStreak.currentStreak ||
+            data.longest_streak !== realStreak.longestStreak)
+        ) {
+          void supabase
+            .from("profiles")
+            .update({
+              streak_count: realStreak.currentStreak,
+              longest_streak: realStreak.longestStreak,
+              last_study_date: realStreak.lastStudyDate,
+            })
+            .eq("id", currentUser.id);
+        }
       } catch (err) {
         console.error("Lỗi khi tải profile:", err);
       }
@@ -213,8 +243,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const baseLongest = prev?.longest_streak ?? useGameStore.getState().longestStreak ?? baseStreak;
 
         const nextCoins = Math.max(0, baseCoins + coinsDelta);
-        const nextStreak = streakCount !== undefined ? Math.max(baseStreak, streakCount) : baseStreak;
-        const nextLongest = Math.max(baseLongest, longestStreak ?? nextStreak, nextStreak);
+        const nextStreak = streakCount !== undefined ? streakCount : baseStreak;
+        const nextLongest = Math.max(
+          longestStreak ?? baseLongest,
+          nextStreak
+        );
 
         nextValues = {
           coins: nextCoins,

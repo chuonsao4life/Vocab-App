@@ -22,6 +22,9 @@ export interface DashboardStudyStats {
   todayStr: string;
   todayWords: number;
   todayWeekdayIndex: number; // 0 = Mon ... 6 = Sun
+  currentStreak: number;
+  longestStreak: number;
+  lastStudyDate: string | null;
   weeklyDays: WeeklyDayStat[];
   weeklyWords: number;
   weeklyGoal: number;
@@ -53,6 +56,73 @@ function getIntensity(words: number): 0 | 1 | 2 | 3 {
   if (words <= 15) return 1;
   if (words <= 30) return 2;
   return 3;
+}
+
+function addDaysYMD(dateStr: string, delta: number): string {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const dt = new Date(y, m - 1, d + delta);
+  return toLocalYMD(dt);
+}
+
+/**
+ * Tính chuỗi ngày học thật (currentStreak & longestStreak) trực tiếp từ study_logs.
+ * - Chỉ tính những ngày có tổng words_reviewed > 0.
+ * - Nếu chưa có ngày nào học => currentStreak = 0, longestStreak = 0.
+ */
+export function computeStreakFromLogs(
+  logs: StudyLogItem[],
+  now: Date = new Date()
+): { currentStreak: number; longestStreak: number; lastStudyDate: string | null } {
+  const wordsByDate = new Map<string, number>();
+  for (const log of logs) {
+    if (!log.activity_date) continue;
+    const prev = wordsByDate.get(log.activity_date) || 0;
+    wordsByDate.set(log.activity_date, prev + Math.max(0, log.words_reviewed || 0));
+  }
+
+  const activeDates = Array.from(wordsByDate.entries())
+    .filter(([, count]) => count > 0)
+    .map(([dateStr]) => dateStr)
+    .sort(); // YYYY-MM-DD lexicographical sort = chronological sort
+
+  if (activeDates.length === 0) {
+    return { currentStreak: 0, longestStreak: 0, lastStudyDate: null };
+  }
+
+  const activeSet = new Set(activeDates);
+  const lastStudyDate = activeDates[activeDates.length - 1];
+
+  // Tính longestStreak trên toàn bộ ngày có học
+  let longestStreak = 1;
+  let running = 1;
+  for (let i = 1; i < activeDates.length; i++) {
+    const expectedNext = addDaysYMD(activeDates[i - 1], 1);
+    if (activeDates[i] === expectedNext) {
+      running += 1;
+      if (running > longestStreak) longestStreak = running;
+    } else {
+      running = 1;
+    }
+  }
+
+  // Tính currentStreak: tính lùi từ hôm nay (hoặc hôm qua nếu hôm nay chưa học)
+  const todayStr = toLocalYMD(now);
+  const yesterdayStr = addDaysYMD(todayStr, -1);
+
+  let cursor: string | null = null;
+  if (activeSet.has(todayStr)) {
+    cursor = todayStr;
+  } else if (activeSet.has(yesterdayStr)) {
+    cursor = yesterdayStr;
+  }
+
+  let currentStreak = 0;
+  while (cursor && activeSet.has(cursor)) {
+    currentStreak += 1;
+    cursor = addDaysYMD(cursor, -1);
+  }
+
+  return { currentStreak, longestStreak, lastStudyDate };
 }
 
 export function computeDashboardStats(
@@ -171,10 +241,15 @@ export function computeDashboardStats(
   const avgReflexSeconds =
     reflexCount > 0 ? Math.round((reflexSum / reflexCount) * 10) / 10 : null;
 
+  const streakInfo = computeStreakFromLogs(logs, now);
+
   return {
     todayStr,
     todayWords,
     todayWeekdayIndex,
+    currentStreak: streakInfo.currentStreak,
+    longestStreak: streakInfo.longestStreak,
+    lastStudyDate: streakInfo.lastStudyDate,
     weeklyDays,
     weeklyWords,
     weeklyGoal: safeGoal,

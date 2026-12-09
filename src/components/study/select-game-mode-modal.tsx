@@ -218,7 +218,7 @@ export function SelectGameModeModal({
       soundFX.playClick();
       setPreferredSessionSize(selectedCount);
       onClose();
-      router.push(`/study/games?mode=${mode}&deckId=${selectedDeckId}&count=${selectedCount}`);
+      router.push(`/study/games?mode=${mode}&deckId=${selectedDeckId}&count=${selectedCount}&autostart=1`);
     },
     [router, onClose, selectedDeckId, selectedCount, setPreferredSessionSize]
   );

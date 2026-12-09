@@ -32,14 +32,14 @@ export default function HomePage() {
   const [activeCardIndex, setActiveCardIndex] = React.useState(0);
   const [isPlayingAudio, setIsPlayingAudio] = React.useState(false);
 
-  const displayStreak = profile?.streak_count ?? currentStreak;
-  const displayLongestStreak = profile?.longest_streak ?? longestStreak;
-
   // Real Dashboard Analytics from Supabase study_logs
   const stats = React.useMemo(
     () => computeDashboardStats(studyLogs, weeklyGoal),
     [studyLogs, weeklyGoal]
   );
+
+  const displayStreak = isGuest ? 0 : stats.currentStreak;
+  const displayLongestStreak = isGuest ? 0 : Math.max(stats.longestStreak, profile?.longest_streak ?? 0);
 
   // Aggregate cards & due cards
   const todayStr = stats.todayStr;
@@ -716,34 +716,6 @@ export default function HomePage() {
                       ))}
 
                       {stats.monthCalendar.map((day) => {
-                        if (day.isToday) {
-                          return (
-                            <div
-                              key={day.dateStr}
-                              className="h-11 rounded-lg bg-accent-forest p-1.5 flex flex-col justify-between cursor-pointer relative ring-2 ring-accent-electric ring-offset-2 ring-offset-surface-canvas shadow-md transform scale-[1.03] z-10"
-                              title={bi(
-                                `Today (${day.dateStr}): ${day.words} words`,
-                                `Hôm nay (${day.dateStr}): ${day.words} từ`
-                              )}
-                            >
-                              <div className="flex items-center justify-between">
-                                <span className="text-[10px] font-extrabold text-accent-electric">
-                                  {day.dayOfMonth}
-                                </span>
-                                <span className="w-1.5 h-1.5 rounded-full bg-accent-electric animate-ping" />
-                              </div>
-                              <div className="flex items-baseline justify-between">
-                                <span className="text-[9px] font-bold text-primary-container uppercase tracking-tight">
-                                  {bi("Now", "Nay")}
-                                </span>
-                                <span className="text-[11px] font-black text-accent-electric text-right tabular-nums">
-                                  {day.words}
-                                </span>
-                              </div>
-                            </div>
-                          );
-                        }
-
                         const bgClass =
                           day.intensity === 3
                             ? "bg-accent-forest shadow-sm"
@@ -755,9 +727,9 @@ export default function HomePage() {
 
                         const dayNumClass =
                           day.intensity === 3
-                            ? "text-on-primary/70 font-bold"
+                            ? "text-on-primary/80 font-bold"
                             : day.intensity > 0
-                            ? "text-accent-forest/70 font-bold"
+                            ? "text-accent-forest/80 font-bold"
                             : "text-text-muted font-medium";
 
                         const countClass =
@@ -766,6 +738,45 @@ export default function HomePage() {
                             : day.intensity > 0
                             ? "text-accent-forest font-extrabold"
                             : "text-text-muted/60 font-bold";
+
+                        if (day.isToday) {
+                          const todayLabelClass =
+                            day.intensity === 3
+                              ? "text-accent-electric"
+                              : "text-primary";
+                          const todayCountClass =
+                            day.intensity === 3
+                              ? "text-accent-electric font-black"
+                              : day.intensity > 0
+                              ? "text-accent-forest font-black"
+                              : "text-text-muted font-bold";
+
+                          return (
+                            <div
+                              key={day.dateStr}
+                              className={`h-11 rounded-lg ${bgClass} p-1.5 flex flex-col justify-between cursor-pointer relative ring-2 ring-primary ring-offset-2 ring-offset-surface-canvas shadow-md transform scale-[1.03] z-10`}
+                              title={bi(
+                                `Today (${day.dateStr}): ${day.words} words`,
+                                `Hôm nay (${day.dateStr}): ${day.words} từ`
+                              )}
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className={`text-[10px] font-extrabold ${todayLabelClass}`}>
+                                  {day.dayOfMonth}
+                                </span>
+                                <span className="w-1.5 h-1.5 rounded-full bg-primary animate-ping" />
+                              </div>
+                              <div className="flex items-baseline justify-between">
+                                <span className={`text-[9px] font-bold uppercase tracking-tight ${todayLabelClass}`}>
+                                  {bi("Now", "Nay")}
+                                </span>
+                                <span className={`text-[11px] text-right tabular-nums ${todayCountClass}`}>
+                                  {day.words > 0 ? day.words : "0"}
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        }
 
                         return (
                           <div
