@@ -29,10 +29,14 @@ function DecksPageContent() {
   const searchParams = useSearchParams();
   const activeDeckIdParam = searchParams.get("deckId");
 
-  const { profile } = useAuth();
+  const { user, profile } = useAuth();
   const { currentStreak } = useGameStore();
   const {
     decks,
+    syncStatus,
+    syncError,
+    pendingSync,
+    flushPendingSync,
     addCardToDeck,
     updateCardInDeck,
     deleteCardFromDeck,
@@ -42,6 +46,26 @@ function DecksPageContent() {
     createDeck,
     deleteDeck,
   } = useSrsSaver();
+
+  const pendingSyncCount =
+    (pendingSync?.upsertDeckIds.length || 0) +
+    (pendingSync?.deleteDeckIds.length || 0) +
+    (pendingSync?.upsertCardIds.length || 0) +
+    (pendingSync?.deleteCardIds.length || 0);
+
+  const handleRetrySync = async () => {
+    const ok = await flushPendingSync(user?.id);
+    if (ok) {
+      showToast(bi("All decks synced to cloud!", "Đã đồng bộ toàn bộ bộ từ lên đám mây!"));
+    } else {
+      showToast(
+        bi(
+          "Could not sync right now. Changes remain safely stored on this device.",
+          "Chưa thể đồng bộ lúc này. Thay đổi vẫn được lưu an toàn trên máy."
+        )
+      );
+    }
+  };
 
   const displayStreak = profile?.streak_count ?? currentStreak;
   const todayStr = React.useMemo(() => getTodayString(), []);
@@ -158,10 +182,41 @@ function DecksPageContent() {
             </span>
           </div>
           <div className="hidden md:flex items-center gap-4 text-surface-variant/90">
-            <span className="flex items-center gap-1">
-              <span className="material-symbols-outlined text-[15px] text-primary-container">sync</span>
-              {bi("Auto-synced", "Tự động đồng bộ")}
-            </span>
+            {syncStatus === "syncing" ? (
+              <span className="flex items-center gap-1.5 text-primary-container">
+                <span className="material-symbols-outlined text-[15px] animate-spin">sync</span>
+                {bi("Syncing...", "Đang đồng bộ...")}
+              </span>
+            ) : syncStatus === "error" || pendingSyncCount > 0 ? (
+              <span className="flex items-center gap-2 text-amber-300" title={syncError || undefined}>
+                <span className="material-symbols-outlined text-[15px]">cloud_off</span>
+                <span>
+                  {pendingSyncCount > 0
+                    ? bi(
+                        `Not synced (${pendingSyncCount} pending)`,
+                        `Chưa đồng bộ (${pendingSyncCount} chờ)`
+                      )
+                    : bi("Sync issue (saved locally)", "Lỗi đồng bộ (đã lưu trên máy)")}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleRetrySync}
+                  className="px-2.5 py-0.5 rounded-full bg-amber-300/20 hover:bg-amber-300/30 text-amber-200 text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  {bi("Retry", "Thử lại")}
+                </button>
+              </span>
+            ) : syncStatus === "synced" ? (
+              <span className="flex items-center gap-1 text-emerald-300">
+                <span className="material-symbols-outlined text-[15px]">cloud_done</span>
+                {bi("Cloud synced", "Đã đồng bộ đám mây")}
+              </span>
+            ) : (
+              <span className="flex items-center gap-1">
+                <span className="material-symbols-outlined text-[15px] text-primary-container">sync</span>
+                {bi("Sync ready", "Sẵn sàng đồng bộ")}
+              </span>
+            )}
             <span className="text-surface-variant/40">|</span>
             <span>
               {bi(
@@ -172,6 +227,31 @@ function DecksPageContent() {
           </div>
         </div>
       </div>
+
+      {(syncStatus === "error" || pendingSyncCount > 0) && syncStatus !== "syncing" && (
+        <div className="w-full bg-amber-50 border-b border-amber-200 text-amber-950 py-2.5 px-margin-mobile md:px-margin">
+          <div className="max-w-[1280px] mx-auto flex flex-wrap items-center justify-between gap-3 text-sm">
+            <div className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-[18px] text-amber-600">cloud_off</span>
+              <span>
+                {bi(
+                  "Some deck changes are currently saved only on this device.",
+                  "Một số thay đổi bộ từ hiện chỉ mới lưu trên máy này và chưa đồng bộ lên đám mây."
+                )}
+                {syncError ? ` (${syncError})` : ""}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleRetrySync}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[15px]">sync</span>
+              {bi("Retry Sync", "Thử đồng bộ lại")}
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="w-full max-w-[1280px] mx-auto px-margin-mobile md:px-margin py-8 md:py-12 space-y-10">
         {/* Header Section with Bold High-Velocity Fintech Styling */}

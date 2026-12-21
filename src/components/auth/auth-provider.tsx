@@ -63,6 +63,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const fetchProfile = React.useCallback(
     async (currentUser: User) => {
       try {
+        // Chỉ xóa dữ liệu local nếu phát hiện đổi sang tài khoản khác (chống lẫn deck giữa 2 user)
+        const prevOwnerUserId = useSrsSaver.getState().ownerUserId;
+        if (prevOwnerUserId && prevOwnerUserId !== currentUser.id) {
+          useSrsSaver.getState().resetSrsProgressLocal();
+          useGameStore.getState().resetUserProgress();
+        }
+
         const { data, error } = await supabase
           .from("profiles")
           .select("*")
@@ -119,6 +126,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           useSrsSaver
             .getState()
             .hydrateCustomDecksFromRemote(currentUser.id, decksData.decks, decksData.cards);
+        } else {
+          useSrsSaver
+            .getState()
+            .setSyncError(decksData.error || "Không thể tải bộ từ từ máy chủ");
         }
         useSrsSaver.getState().hydrateSrsFromRemote(currentUser.id, srsRows);
         useGameStore.getState().setStudyLogs(logs);
@@ -213,8 +224,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } else {
         setUser(null);
         setProfile(null);
-        useSrsSaver.getState().resetSrsProgressLocal();
-        useGameStore.getState().resetUserProgress();
+        // Chỉ xóa sạch local decks khi user chủ động đăng xuất (SIGNED_OUT).
+        // Tránh xóa oan deck cá nhân khi INITIAL_SESSION trả null hoặc session/token hết hạn tạm thời.
+        if (event === "SIGNED_OUT") {
+          useSrsSaver.getState().resetSrsProgressLocal();
+          useGameStore.getState().resetUserProgress();
+        } else {
+          useSrsSaver.getState().detachSyncedSession();
+        }
       }
       setIsLoading(false);
     });
@@ -224,6 +241,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       subscription.unsubscribe();
     };
   }, [supabase, fetchProfile]);
+
+  // Tự động đẩy lại các deck/card chờ đồng bộ khi trình duyệt có mạng trở lại
+  React.useEffect(() => {
+    if (!user) return;
+    const handleOnline = () => {
+      void useSrsSaver.getState().flushPendingSync(user.id);
+    };
+    window.addEventListener("online", handleOnline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+    };
+  }, [user]);
 
   const syncGamificationDelta = React.useCallback(
     async ({ coinsDelta = 0, streakCount, longestStreak, lastStudyDate }: GamificationSyncPayload) => {
