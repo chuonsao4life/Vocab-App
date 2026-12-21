@@ -30,6 +30,24 @@ export interface PendingSyncQueue {
 
 export type DeckSyncStatus = "idle" | "syncing" | "synced" | "error";
 
+export interface DeckFolder {
+  id: string;
+  name: string;
+  createdAt: string;
+}
+
+/**
+ * Trả về danh sách các bộ từ đang nằm trong khu vực ôn tập của người dùng:
+ * gồm toàn bộ bộ từ cá nhân + các bộ từ Thư viện đã được người dùng chủ động thêm vào.
+ */
+export function getActiveStudyDecks(
+  decks: DeckItem[],
+  enrolledLibraryDeckIds: string[] = []
+): DeckItem[] {
+  const enrolledSet = new Set(enrolledLibraryDeckIds);
+  return decks.filter((d) => d.category === "personal" || enrolledSet.has(d.id));
+}
+
 const EMPTY_PENDING_SYNC: PendingSyncQueue = {
   upsertDeckIds: [],
   deleteDeckIds: [],
@@ -68,6 +86,9 @@ let isFlushingPending = false;
 
 interface SrsSaverState {
   decks: DeckItem[];
+  enrolledLibraryDeckIds: string[];
+  folders: DeckFolder[];
+  deckFolderMap: Record<string, string>;
   syncedUserId: string | null;
   ownerUserId: string | null;
   pendingSync: PendingSyncQueue;
@@ -128,7 +149,25 @@ interface SrsSaverState {
     description: string;
   }) => DeckItem;
 
+  updateDeck: (
+    deckId: string,
+    updates: {
+      name?: string;
+      tag?: string;
+      level?: string;
+      description?: string;
+    }
+  ) => boolean;
+
   deleteDeck: (deckId: string) => boolean;
+
+  enrollLibraryDeck: (deckId: string, folderId?: string | null) => void;
+  unenrollLibraryDeck: (deckId: string) => void;
+
+  createFolder: (name: string) => DeckFolder;
+  renameFolder: (folderId: string, name: string) => void;
+  deleteFolder: (folderId: string) => void;
+  assignDeckToFolder: (deckId: string, folderId: string | null) => void;
 
   clearNotification: () => void;
 }
@@ -137,6 +176,9 @@ export const useSrsSaver = create<SrsSaverState>()(
   persist(
     (set, get) => ({
       decks: INITIAL_DECKS,
+      enrolledLibraryDeckIds: [],
+      folders: [],
+      deckFolderMap: {},
       syncedUserId: null,
       ownerUserId: null,
       pendingSync: { ...EMPTY_PENDING_SYNC },
@@ -1076,6 +1118,58 @@ export const useSrsSaver = create<SrsSaverState>()(
         return newDeck;
       },
 
+      updateDeck: (deckId, updates) => {
+        const currentDecks = get().decks;
+        const target = currentDecks.find((d) => d.id === deckId);
+        if (!target || target.category !== "personal") return false;
+
+        const updatedDeck: DeckItem = {
+          ...target,
+          name: updates.name !== undefined ? updates.name.trim() || target.name : target.name,
+          tag: updates.tag !== undefined ? updates.tag.trim() || target.tag : target.tag,
+          level: updates.level !== undefined ? updates.level.trim() || target.level : target.level,
+          description:
+            updates.description !== undefined
+              ? updates.description.trim()
+              : target.description,
+        };
+
+        set((state) => ({
+          decks: state.decks.map((d) => (d.id === deckId ? updatedDeck : d)),
+          pendingSync: {
+            ...state.pendingSync,
+            upsertDeckIds: addUnique(state.pendingSync.upsertDeckIds, [deckId]),
+          },
+        }));
+
+        const uid = get().syncedUserId;
+        if (uid) {
+          set({ syncStatus: "syncing" });
+          void upsertUserDeck(uid, updatedDeck).then((res) => {
+            if (res.ok) {
+              set((state) => {
+                const nextQueue = {
+                  ...state.pendingSync,
+                  upsertDeckIds: removeIds(state.pendingSync.upsertDeckIds, [deckId]),
+                };
+                return {
+                  pendingSync: nextQueue,
+                  syncStatus: hasPendingItems(nextQueue) ? state.syncStatus : "synced",
+                  syncError: hasPendingItems(nextQueue) ? state.syncError : null,
+                  lastSyncedAt: new Date().toISOString(),
+                };
+              });
+            } else {
+              set({
+                syncStatus: "error",
+                syncError: res.error || "Chưa thể cập nhật bộ từ trên đám mây",
+              });
+            }
+          });
+        }
+        return true;
+      },
+
       deleteDeck: (deckId: string) => {
         const currentDecks = get().decks;
         const target = currentDecks.find((d) => d.id === deckId);
@@ -1084,15 +1178,20 @@ export const useSrsSaver = create<SrsSaverState>()(
 
         const targetCardIds = target.cards.map((c) => c.id);
 
-        set((state) => ({
-          decks: state.decks.filter((d) => d.id !== deckId),
-          pendingSync: {
-            ...state.pendingSync,
-            upsertDeckIds: removeIds(state.pendingSync.upsertDeckIds, [deckId]),
-            upsertCardIds: removeIds(state.pendingSync.upsertCardIds, targetCardIds),
-            deleteDeckIds: addUnique(state.pendingSync.deleteDeckIds, [deckId]),
-          },
-        }));
+        set((state) => {
+          const nextFolderMap = { ...state.deckFolderMap };
+          delete nextFolderMap[deckId];
+          return {
+            decks: state.decks.filter((d) => d.id !== deckId),
+            deckFolderMap: nextFolderMap,
+            pendingSync: {
+              ...state.pendingSync,
+              upsertDeckIds: removeIds(state.pendingSync.upsertDeckIds, [deckId]),
+              upsertCardIds: removeIds(state.pendingSync.upsertCardIds, targetCardIds),
+              deleteDeckIds: addUnique(state.pendingSync.deleteDeckIds, [deckId]),
+            },
+          };
+        });
 
         soundFX.playWrong();
         const uid = get().syncedUserId;
@@ -1123,12 +1222,89 @@ export const useSrsSaver = create<SrsSaverState>()(
         return true;
       },
 
+      enrollLibraryDeck: (deckId, folderId) => {
+        set((state) => {
+          const nextEnrolled = addUnique(state.enrolledLibraryDeckIds || [], [deckId]);
+          const nextFolderMap = { ...(state.deckFolderMap || {}) };
+          if (folderId) {
+            nextFolderMap[deckId] = folderId;
+          }
+          return {
+            enrolledLibraryDeckIds: nextEnrolled,
+            deckFolderMap: nextFolderMap,
+          };
+        });
+        soundFX.playCorrect();
+      },
+
+      unenrollLibraryDeck: (deckId) => {
+        set((state) => {
+          const nextFolderMap = { ...(state.deckFolderMap || {}) };
+          delete nextFolderMap[deckId];
+          return {
+            enrolledLibraryDeckIds: removeIds(state.enrolledLibraryDeckIds || [], [deckId]),
+            deckFolderMap: nextFolderMap,
+          };
+        });
+      },
+
+      createFolder: (name) => {
+        const trimmed = name.trim();
+        const newFolder: DeckFolder = {
+          id: `folder_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+          name: trimmed || "Thư mục mới",
+          createdAt: new Date().toISOString(),
+        };
+        set((state) => ({
+          folders: [...(state.folders || []), newFolder],
+        }));
+        return newFolder;
+      },
+
+      renameFolder: (folderId, name) => {
+        const trimmed = name.trim();
+        if (!trimmed) return;
+        set((state) => ({
+          folders: (state.folders || []).map((f) =>
+            f.id === folderId ? { ...f, name: trimmed } : f
+          ),
+        }));
+      },
+
+      deleteFolder: (folderId) => {
+        set((state) => {
+          const nextMap: Record<string, string> = {};
+          for (const [dId, fId] of Object.entries(state.deckFolderMap || {})) {
+            if (fId !== folderId) nextMap[dId] = fId;
+          }
+          return {
+            folders: (state.folders || []).filter((f) => f.id !== folderId),
+            deckFolderMap: nextMap,
+          };
+        });
+      },
+
+      assignDeckToFolder: (deckId, folderId) => {
+        set((state) => {
+          const nextMap = { ...(state.deckFolderMap || {}) };
+          if (!folderId) {
+            delete nextMap[deckId];
+          } else {
+            nextMap[deckId] = folderId;
+          }
+          return { deckFolderMap: nextMap };
+        });
+      },
+
       clearNotification: () => set({ savedNotification: null }),
     }),
     {
       name: "vocabapp-unified-decks-storage-v2",
       partialize: (state) => ({
         decks: state.decks,
+        enrolledLibraryDeckIds: state.enrolledLibraryDeckIds,
+        folders: state.folders,
+        deckFolderMap: state.deckFolderMap,
         ownerUserId: state.ownerUserId,
         pendingSync: state.pendingSync,
       }),
