@@ -14,8 +14,6 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { SessionReviewTable } from "@/components/study/session-review-table";
 import { PreGameSetupCard } from "@/components/study/pre-game-setup-card";
 
-const SESSION_SIZE_PRESETS: SessionWordCount[] = [5, 10, 15, 20, "all"];
-
 function parseCountParam(raw: string | null): SessionWordCount | null {
   if (!raw) return null;
   if (raw === "all") return "all";
@@ -185,27 +183,15 @@ function GamesHubContent() {
   const [sessionWordCount, setSessionWordCount] = React.useState<SessionWordCount>(
     initialCountFromUrl ?? preferredSessionSize ?? 10
   );
-  const [customCountInput, setCustomCountInput] = React.useState<string>("");
 
   const handleSelectSessionWordCount = React.useCallback(
     (nextSize: SessionWordCount) => {
       soundFX.playClick();
       setSessionWordCount(nextSize);
       setPreferredSessionSize(nextSize);
-      setCustomCountInput("");
     },
     [setPreferredSessionSize]
   );
-
-  const handleApplyCustomCount = (e: React.FormEvent) => {
-    e.preventDefault();
-    const parsed = Number.parseInt(customCountInput.trim(), 10);
-    if (!Number.isFinite(parsed) || parsed <= 0) return;
-    const clamped = Math.max(1, Math.min(200, parsed));
-    soundFX.playClick();
-    setSessionWordCount(clamped);
-    setPreferredSessionSize(clamped);
-  };
 
   const [activeMode, setActiveMode] = React.useState<GameMode>(
     CORE_GAME_MODES.some((m) => m.id === initialMode) ? initialMode : "quiz"
@@ -221,11 +207,7 @@ function GamesHubContent() {
     setActiveMode(modeToSetup);
     setPendingSetupMode(modeToSetup);
     setIsSelectingMode(false);
-    setDeckDropdownOpen(false);
   }, []);
-
-  const [deckDropdownOpen, setDeckDropdownOpen] = React.useState(false);
-  const dropdownRef = React.useRef<HTMLDivElement>(null);
 
   // Audio speed for Listening mode: 1.0x vs 0.8x
   const [audioSpeed, setAudioSpeed] = React.useState<number>(1.0);
@@ -235,17 +217,6 @@ function GamesHubContent() {
 
   // Typing & Listening input
   const [typedInput, setTypedInput] = React.useState("");
-
-  // Close dropdown on outside click
-  React.useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setDeckDropdownOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
 
   // Global cards pool from all decks
   const allGlobalCards = React.useMemo(() => {
@@ -258,16 +229,6 @@ function GamesHubContent() {
     const target = decks.find((d) => d.id === selectedDeckId);
     return target ? target.cards : allGlobalCards;
   }, [decks, selectedDeckId, allGlobalCards]);
-
-  const selectedDeckName = React.useMemo(() => {
-    if (selectedDeckId === "all") {
-      return bi(`All Decks (${allGlobalCards.length} words)`, `Tất cả bộ từ (${allGlobalCards.length} từ)`);
-    }
-    const target = decks.find((d) => d.id === selectedDeckId);
-    return target
-      ? `${target.name} (${target.cards.length} ${bi("words", "từ")})`
-      : bi("All Decks", "Tất cả bộ từ");
-  }, [selectedDeckId, decks, allGlobalCards, bi]);
 
   const effectiveSessionWordCount = React.useMemo(() => {
     if (currentDeckCards.length === 0) return 0;
@@ -308,7 +269,6 @@ function GamesHubContent() {
       setPendingSetupMode(null);
       setTypedInput("");
       setIsFlashcardFlipped(false);
-      setDeckDropdownOpen(false);
 
       let pool = customCards || allGlobalCards;
       if (!customCards && deckIdToUse !== "all") {
@@ -449,6 +409,15 @@ function GamesHubContent() {
     });
 
     if (totalReviewed > 0) {
+      const reviewedCardIds = Array.from(
+        new Set(
+          (session.results.length > 0
+            ? session.results.map((r) => r.cardId)
+            : session.questions.map((q) => q.id)
+          ).filter(Boolean)
+        )
+      );
+
       void logStudySession({
         activity_date: getTodayString(),
         mode: session.mode,
@@ -459,6 +428,7 @@ function GamesHubContent() {
           deckId: selectedDeckId,
           maxCombo: session.maxCombo,
           avgResponseSec,
+          cardIds: reviewedCardIds,
         },
       });
     }
@@ -668,230 +638,7 @@ function GamesHubContent() {
   return (
     <div className="w-full max-w-[1280px] mx-auto px-margin-mobile md:px-margin py-8 md:py-12 space-y-8 select-none">
       {/* ========================================================================= */}
-      {/* 1. TOP SECTION: HEADER & SMART DECK SELECTOR */}
-      {/* ========================================================================= */}
-      <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-2">
-        <div className="max-w-3xl space-y-3">
-          {/* Badges Stack */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-container text-accent-forest font-label-md text-label-md uppercase tracking-wider font-bold">
-              <span className="w-2 h-2 rounded-full bg-accent-forest animate-pulse" />
-              {bi("Vocabulary Review • 6 Modes", "Ôn tập từ vựng • 6 chế độ")}
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-subtle text-accent-forest font-label-md text-label-md font-bold">
-              <span className="material-symbols-outlined text-error text-[18px]">local_fire_department</span>
-              {bi(`x${session?.combo || 3} Reflex Combo`, `Combo x${session?.combo || 3} phản xạ`)}
-            </span>
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-tertiary-container/30 text-tertiary font-label-sm text-label-sm">
-              <span className="material-symbols-outlined text-[16px]">verified</span>
-              SRS 3.4
-            </span>
-          </div>
-
-          {/* Main Title */}
-          <h1 className="font-headline-lg text-headline-lg md:font-display-lg md:text-display-lg text-accent-forest font-extrabold tracking-tight">
-            {bi("Vocabulary Practice Arena", "Phòng ôn tập từ vựng")}
-          </h1>
-
-          {/* Description */}
-          <p className="font-body-md text-body-md text-text-muted leading-relaxed max-w-2xl">
-            {bi(
-              "Train rapid memory recall and English vocabulary reflexes across 6 interactive SRS game modes while earning bonus Coins.",
-              "Rèn luyện trí nhớ tức thời, phản xạ từ vựng tiếng Anh qua 6 chế độ game tương tác chuẩn thuật toán lặp lại ngắt quãng (SRS) và tích lũy Xu thưởng nâng hạng."
-            )}
-          </p>
-        </div>
-
-        {/* Smart Deck Filter Dropdown & Status */}
-        <div className="flex flex-col sm:flex-row lg:flex-col items-start lg:items-end gap-2.5 w-full sm:w-auto">
-          <div className="relative w-full sm:w-72" ref={dropdownRef}>
-            <label className="block font-label-sm text-label-sm text-text-muted mb-1.5 font-bold uppercase tracking-wider">
-              {bi("Practice Deck Source", "Nguồn từ vựng ôn tập")}
-            </label>
-            <div className="relative group">
-              <button
-                id="deckDropdownBtn"
-                type="button"
-                onClick={() => setDeckDropdownOpen((prev) => !prev)}
-                className="w-full h-[52px] px-4 rounded-2xl bg-surface-card hover:bg-surface-subtle/50 text-accent-forest font-label-lg text-label-lg flex items-center justify-between shadow-xs transition-all text-left border border-hairline-border"
-              >
-                <span className="flex items-center gap-2 truncate">
-                  <span className="material-symbols-outlined text-primary text-[20px]">folder_special</span>
-                  <span className="font-bold truncate">{selectedDeckName}</span>
-                </span>
-                <span className="material-symbols-outlined text-text-muted transition-transform duration-200 group-hover:translate-y-0.5">
-                  {deckDropdownOpen ? "expand_less" : "expand_more"}
-                </span>
-              </button>
-
-              {/* Dropdown Menu */}
-              {deckDropdownOpen && (
-                <div
-                  id="deckMenu"
-                  className="absolute right-0 mt-2 w-72 bg-surface-card rounded-2xl shadow-xl p-2 z-30 space-y-1 border border-hairline-border"
-                >
-                  <button
-                    type="button"
-                    onClick={() => handleLaunchGame(activeMode, "all")}
-                    className={`w-full text-left px-3 py-2.5 rounded-xl font-label-md flex items-center justify-between transition-colors ${
-                      selectedDeckId === "all"
-                        ? "bg-surface-subtle text-accent-forest font-bold"
-                        : "hover:bg-surface-subtle/50 text-text-muted"
-                    }`}
-                  >
-                    <span>
-                      {bi(`All Decks (${allGlobalCards.length} words)`, `Tất cả bộ từ (${allGlobalCards.length} từ)`)}
-                    </span>
-                    <span className="text-label-sm px-2 py-0.5 rounded-full bg-primary-container text-accent-forest font-bold">
-                      {allGlobalCards.length} {bi("words", "từ")}
-                    </span>
-                  </button>
-                  {decks.map((d) => (
-                    <button
-                      key={d.id}
-                      type="button"
-                      onClick={() => handleLaunchGame(activeMode, d.id)}
-                      className={`w-full text-left px-3 py-2.5 rounded-xl font-label-md flex items-center justify-between transition-colors ${
-                        selectedDeckId === d.id
-                          ? "bg-surface-subtle text-accent-forest font-bold"
-                          : "hover:bg-surface-subtle/50 text-text-muted"
-                      }`}
-                    >
-                      <span className="truncate pr-2">{d.name}</span>
-                      <span className="text-label-sm font-mono opacity-80">
-                        {d.cards.length} {bi("words", "từ")}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Words per Session Selector */}
-          <div className="w-full sm:w-auto flex flex-col items-start lg:items-end gap-1.5">
-            <span className="font-label-sm text-label-sm text-text-muted font-bold uppercase tracking-wider">
-              {bi("Words per Session", "Số từ mỗi lượt ôn")}
-            </span>
-            <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-2xl bg-surface-card border border-hairline-border shadow-xs">
-              {SESSION_SIZE_PRESETS.map((preset) => {
-                const isActive = sessionWordCount === preset;
-                const label = preset === "all" ? bi("All", "Tất cả") : String(preset);
-                return (
-                  <button
-                    key={String(preset)}
-                    type="button"
-                    onClick={() => handleSelectSessionWordCount(preset)}
-                    className={`px-3 py-1 rounded-xl font-label-sm text-label-sm font-bold transition-all cursor-pointer ${
-                      isActive
-                        ? "bg-accent-forest text-primary-container shadow-2xs"
-                        : "text-text-muted hover:text-accent-forest hover:bg-surface-subtle"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-              <form onSubmit={handleApplyCustomCount} className="inline-flex items-center gap-1 pl-1">
-                <input
-                  type="number"
-                  min={1}
-                  max={200}
-                  value={customCountInput}
-                  onChange={(e) => setCustomCountInput(e.target.value)}
-                  onBlur={() => {
-                    const parsed = Number.parseInt(customCountInput.trim(), 10);
-                    if (Number.isFinite(parsed) && parsed > 0) {
-                      const clamped = Math.max(1, Math.min(200, parsed));
-                      setSessionWordCount(clamped);
-                      setPreferredSessionSize(clamped);
-                    }
-                  }}
-                  placeholder={bi("Custom", "Khác")}
-                  aria-label={bi("Custom word count", "Số từ tùy chỉnh")}
-                  className="w-16 h-7 px-2 rounded-lg bg-surface-canvas border border-hairline-border text-center font-mono text-xs font-bold text-accent-forest focus:outline-none focus:border-primary"
-                />
-              </form>
-            </div>
-          </div>
-
-          {/* Status Indicator Pill */}
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-card shadow-xs text-accent-forest font-label-sm text-label-sm border border-hairline-border">
-            <span className="w-2 h-2 rounded-full bg-accent-electric animate-ping" />
-            <span className="font-bold">
-              {effectiveSessionWordCount}/{currentDeckCards.length} {bi("words", "từ")}
-            </span>
-            <span className="text-text-muted">{bi("per round (due first)", "mỗi lượt (ưu tiên đến hạn)")}</span>
-          </div>
-        </div>
-      </section>
-
-      {/* ========================================================================= */}
-      {/* 2. SECTION 2: HORIZONTAL QUICK BAR */}
-      {/* ========================================================================= */}
-      <section className="bg-surface-card rounded-2xl md:rounded-full p-2.5 shadow-xs border border-hairline-border flex flex-col xl:flex-row items-center justify-between gap-3">
-        {/* Fast Mode Switchers */}
-        <div className="flex items-center gap-2 overflow-x-auto w-full xl:w-auto pb-1 xl:pb-0 scrollbar-none">
-          {localizedModes.map((m) => {
-            const isFeatured = m.id === "mixed";
-            const isActive = activeMode === m.id && !isSelectingMode;
-
-            return (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => handleRequestModeSetup(m.id)}
-                className={`shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-full transition-colors group cursor-pointer ${
-                  isFeatured
-                    ? "bg-accent-forest text-on-primary hover:bg-accent-forest/90 font-label-md text-label-md"
-                    : isActive
-                    ? "bg-primary-container text-accent-forest font-label-md text-label-md font-bold shadow-xs"
-                    : "bg-surface-subtle hover:bg-primary-container/40 text-accent-forest font-label-md text-label-md"
-                }`}
-              >
-                <span
-                  className={`w-5 h-5 rounded-full flex items-center justify-center font-bold text-label-sm shadow-2xs ${
-                    isFeatured
-                      ? "bg-primary-container text-accent-forest"
-                      : "bg-surface-card text-accent-forest"
-                  }`}
-                >
-                  {m.num}
-                </span>
-                <span className={`font-bold ${isFeatured ? "text-primary-fixed" : ""}`}>{m.name}</span>
-                <span
-                  className={`px-2 py-0.5 rounded-full text-label-sm font-extrabold ${
-                    isFeatured
-                      ? "bg-primary-container text-accent-forest"
-                      : "bg-primary-container text-accent-forest"
-                  }`}
-                >
-                  {m.badge}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Total Reward Potential Block */}
-        <div className="shrink-0 w-full xl:w-auto flex items-center justify-between xl:justify-end gap-3 px-3 py-1 bg-surface-subtle/70 rounded-full">
-          <span className="font-label-sm text-label-sm uppercase tracking-wider text-text-muted font-bold">
-            {bi("Total Rewards:", "Tổng phần thưởng:")}
-          </span>
-          <div className="flex items-center gap-1.5 font-headline-sm text-headline-sm font-extrabold text-accent-forest">
-            <span
-              className="material-symbols-outlined text-secondary text-[22px]"
-              style={{ fontVariationSettings: "'FILL' 1" }}
-            >
-              monetization_on
-            </span>
-            <span>{bi("+70 Coins", "+70 Xu")}</span>
-          </div>
-        </div>
-      </section>
-
-      {/* ========================================================================= */}
-      {/* 3. SECTION 3: MAIN 6 GAME MODE GRID (WHEN SELECTING MODE) */}
+      {/* MAIN 6 GAME MODE GRID (WHEN SELECTING MODE) */}
       {/* ========================================================================= */}
       {isSelectingMode && (
         <section className="space-y-6">

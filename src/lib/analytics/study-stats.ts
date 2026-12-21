@@ -65,6 +65,69 @@ function addDaysYMD(dateStr: string, delta: number): string {
 }
 
 /**
+ * Trích xuất danh sách cardId duy nhất từ metadata của 1 study_log (nếu có).
+ * Hỗ trợ cả metadata.cardIds (mảng) và metadata.cardId (format đơn lẻ của Fast Card Review).
+ */
+function extractLogCardIds(log: StudyLogItem): string[] {
+  const meta = log.metadata;
+  if (!meta || typeof meta !== "object") return [];
+
+  const ids: string[] = [];
+  if (Array.isArray(meta.cardIds)) {
+    for (const id of meta.cardIds) {
+      if (typeof id === "string" && id.trim().length > 0) {
+        ids.push(id.trim());
+      }
+    }
+  }
+  if (typeof meta.cardId === "string" && meta.cardId.trim().length > 0) {
+    ids.push(meta.cardId.trim());
+  }
+  return ids;
+}
+
+/**
+ * Tổng hợp số từ đã ôn theo từng ngày (YYYY-MM-DD), khử trùng các từ ôn lặp lại nhiều lần trong cùng 1 ngày:
+ * - Các log có metadata.cardIds / metadata.cardId được gom vào Set theo từng ngày (mỗi cardId chỉ tính 1 lần/ngày).
+ * - Các log cũ chưa có cardId hoặc hoạt động không gắn thẻ từ (vd: grammar) vẫn cộng words_reviewed như cũ.
+ */
+export function aggregateWordsByDate(logs: StudyLogItem[]): Map<string, number> {
+  const uniqueCardsByDate = new Map<string, Set<string>>();
+  const fallbackWordsByDate = new Map<string, number>();
+
+  for (const log of logs) {
+    if (!log.activity_date) continue;
+    const cardIds = extractLogCardIds(log);
+    if (cardIds.length > 0) {
+      let set = uniqueCardsByDate.get(log.activity_date);
+      if (!set) {
+        set = new Set<string>();
+        uniqueCardsByDate.set(log.activity_date, set);
+      }
+      for (const id of cardIds) {
+        set.add(id);
+      }
+    } else {
+      const prev = fallbackWordsByDate.get(log.activity_date) || 0;
+      fallbackWordsByDate.set(log.activity_date, prev + Math.max(0, log.words_reviewed || 0));
+    }
+  }
+
+  const allDates = new Set<string>([
+    ...uniqueCardsByDate.keys(),
+    ...fallbackWordsByDate.keys(),
+  ]);
+
+  const result = new Map<string, number>();
+  for (const dateStr of allDates) {
+    const uniqueCount = uniqueCardsByDate.get(dateStr)?.size || 0;
+    const fallbackCount = fallbackWordsByDate.get(dateStr) || 0;
+    result.set(dateStr, uniqueCount + fallbackCount);
+  }
+  return result;
+}
+
+/**
  * Tính chuỗi ngày học thật (currentStreak & longestStreak) trực tiếp từ study_logs.
  * - Chỉ tính những ngày có tổng words_reviewed > 0.
  * - Nếu chưa có ngày nào học => currentStreak = 0, longestStreak = 0.
@@ -73,12 +136,7 @@ export function computeStreakFromLogs(
   logs: StudyLogItem[],
   now: Date = new Date()
 ): { currentStreak: number; longestStreak: number; lastStudyDate: string | null } {
-  const wordsByDate = new Map<string, number>();
-  for (const log of logs) {
-    if (!log.activity_date) continue;
-    const prev = wordsByDate.get(log.activity_date) || 0;
-    wordsByDate.set(log.activity_date, prev + Math.max(0, log.words_reviewed || 0));
-  }
+  const wordsByDate = aggregateWordsByDate(logs);
 
   const activeDates = Array.from(wordsByDate.entries())
     .filter(([, count]) => count > 0)
@@ -134,13 +192,8 @@ export function computeDashboardStats(
   const todayStr = toLocalYMD(now);
   const todayWeekdayIndex = getIsoWeekdayIndex(now);
 
-  // Aggregate words_reviewed per YYYY-MM-DD
-  const wordsByDate = new Map<string, number>();
-  for (const log of logs) {
-    if (!log.activity_date) continue;
-    const prev = wordsByDate.get(log.activity_date) || 0;
-    wordsByDate.set(log.activity_date, prev + Math.max(0, log.words_reviewed || 0));
-  }
+  // Aggregate unique words reviewed per YYYY-MM-DD
+  const wordsByDate = aggregateWordsByDate(logs);
 
   const todayWords = wordsByDate.get(todayStr) || 0;
 

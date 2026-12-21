@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { soundFX } from "@/lib/audio";
 import { calculateSrsRating, getTodayString, type SrsRating } from "@/lib/srs-engine";
-import { computeStreakFromLogs } from "@/lib/analytics/study-stats";
+import { aggregateWordsByDate, computeStreakFromLogs } from "@/lib/analytics/study-stats";
 import type { StudyLogItem } from "@/lib/supabase/progress-sync";
 import { useSrsSaver } from "./use-srs-saver";
 
@@ -163,9 +163,8 @@ export const useGameStore = create<UserEconomyState>()(
 
       setStudyLogs: (logs) => {
         const today = getTodayString();
-        const reviewedToday = logs
-          .filter((l) => l.activity_date === today)
-          .reduce((sum, l) => sum + (l.words_reviewed || 0), 0);
+        const wordsByDate = aggregateWordsByDate(logs);
+        const reviewedToday = wordsByDate.get(today) || 0;
         const streakInfo = computeStreakFromLogs(logs);
         set({
           studyLogs: logs,
@@ -180,9 +179,8 @@ export const useGameStore = create<UserEconomyState>()(
         set((state) => {
           const nextLogs = [log, ...state.studyLogs];
           const today = getTodayString();
-          const reviewedToday = nextLogs
-            .filter((l) => l.activity_date === today)
-            .reduce((sum, l) => sum + (l.words_reviewed || 0), 0);
+          const wordsByDate = aggregateWordsByDate(nextLogs);
+          const reviewedToday = wordsByDate.get(today) || 0;
           const streakInfo = computeStreakFromLogs(nextLogs);
           return {
             studyLogs: nextLogs,

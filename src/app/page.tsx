@@ -155,7 +155,11 @@ export default function HomePage() {
         words_reviewed: 1,
         correct_count: isCorrect ? 1 : 0,
         coins_earned: earned,
-        metadata: { source: "dashboard_quick_card", cardId: currentActiveCard.id },
+        metadata: {
+          source: "dashboard_quick_card",
+          cardId: currentActiveCard.id,
+          cardIds: [currentActiveCard.id],
+        },
       });
     } else if (earned > 0) {
       addCoins(earned);
