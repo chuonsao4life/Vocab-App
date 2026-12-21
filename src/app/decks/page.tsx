@@ -839,7 +839,7 @@ function DecksPageContent() {
             </p>
             <div className="pt-3 flex flex-wrap items-center gap-4">
               <Link
-                href="/study/srs"
+                href="/study/games"
                 className="px-8 py-4 rounded-full bg-accent-forest hover:bg-accent-forest/90 text-primary-container font-headline-sm text-label-lg font-bold shadow-md transition-all active:scale-[0.98] flex items-center gap-2"
               >
                 <span className="material-symbols-outlined text-[24px]">speed</span>

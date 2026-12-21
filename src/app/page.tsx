@@ -274,7 +274,7 @@ export default function HomePage() {
                   <>
                     <Link
                       className="px-8 py-4 rounded-full bg-accent-forest hover:bg-accent-forest/90 text-primary-container font-headline-sm text-headline-sm font-bold shadow-lg transition-transform active:scale-[0.98] flex items-center gap-3"
-                      href="/study/srs"
+                      href="/study/games"
                     >
                       <span>
                         {dueCount > 0
@@ -1382,7 +1382,7 @@ export default function HomePage() {
           <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
             <Link
               className="px-8 py-4 rounded-full bg-primary-container hover:bg-accent-electric text-accent-forest font-headline-sm text-headline-sm font-bold shadow transition-transform active:scale-[0.98]"
-              href={getProtectedHref("/study/srs")}
+              href={getProtectedHref("/study/games")}
             >
               {isGuest ? bi("Practice Now", "Ôn tập ngay") : bi("Start Review Session", "Bắt đầu phiên ôn tập ngay")}
             </Link>

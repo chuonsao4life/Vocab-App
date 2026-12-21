@@ -19,14 +19,14 @@ interface NavRoute {
 const NAV_ROUTES: NavRoute[] = [
   { href: "/", labelKey: "nav.dashboard" },
   { href: "/decks", labelKey: "nav.decks" },
-  { href: "/study/srs", labelKey: "nav.srs" },
+  // { href: "/study/srs", labelKey: "nav.srs" },
   { href: "/study/games", labelKey: "nav.games" },
-  { href: "/dictation", labelKey: "nav.dictation" },
-  { href: "/writing", labelKey: "nav.writing" },
-  { href: "/reading", labelKey: "nav.reading" },
+  // { href: "/dictation", labelKey: "nav.dictation" },
+  // { href: "/writing", labelKey: "nav.writing" },
+  // { href: "/reading", labelKey: "nav.reading" },
   { href: "/grammar", labelKey: "nav.grammar" },
-  { href: "/shop", labelKey: "nav.shop" },
-  { href: "/leaderboard", labelKey: "nav.leaderboard" },
+  // { href: "/shop", labelKey: "nav.shop" },
+  // { href: "/leaderboard", labelKey: "nav.leaderboard" },
 ];
 
 export function Header() {
@@ -118,9 +118,8 @@ export function Header() {
             {/* Gamification Badges: Streak, Coins, Gems, Sound (chỉ hiển thị khi đã đăng nhập) */}
             {user && (
               <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-subtle">
-                <Link
-                  href="/leaderboard"
-                  className="flex items-center gap-1.5 px-2 py-0.5 text-accent-forest font-label-lg text-label-lg hover:opacity-80 transition-opacity"
+                <div
+                  className="flex items-center gap-1.5 px-2 py-0.5 text-accent-forest font-label-lg text-label-lg"
                   title={t("nav.streakTooltip")}
                 >
                   <span className="material-symbols-outlined text-[18px] text-error">
@@ -129,20 +128,19 @@ export function Header() {
                   <span className="tabular-nums">
                     {displayStreak} {t("nav.days")}
                   </span>
-                </Link>
+                </div>
 
                 <div className="w-px h-4 bg-outline-variant/40" />
 
-                <Link
-                  href="/shop"
-                  className="flex items-center gap-1.5 px-2 py-0.5 text-accent-forest font-label-lg text-label-lg hover:opacity-80 transition-opacity"
+                <div
+                  className="flex items-center gap-1.5 px-2 py-0.5 text-accent-forest font-label-lg text-label-lg"
                   title={t("nav.coinsTooltip")}
                 >
                   <span className="material-symbols-outlined text-[18px] text-secondary">
                     monetization_on
                   </span>
                   <span className="tabular-nums">{formatCurrency(displayCoins, locale)}</span>
-                </Link>
+                </div>
 
                 <div className="w-px h-4 bg-outline-variant/40" />
 
@@ -207,15 +205,6 @@ export function Header() {
                             library_books
                           </span>
                           <span>{t("nav.myDecks")}</span>
-                        </Link>
-                        <Link
-                          href="/leaderboard"
-                          className="flex items-center gap-2 px-3 py-2 rounded-xl text-label-md font-medium text-accent-forest hover:bg-surface-subtle transition-colors"
-                        >
-                          <span className="material-symbols-outlined text-[18px] text-secondary">
-                            trophy
-                          </span>
-                          <span>{t("nav.leaderboard")}</span>
                         </Link>
                         <button
                           onClick={() => {
