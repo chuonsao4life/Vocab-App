@@ -461,21 +461,57 @@ function GamesHubContent() {
 
   const currentCard = session?.questions[session?.currentIndex ?? 0];
 
+  const mixedSubModeSchedule = React.useMemo<Array<"quiz" | "typing" | "listening" | "flashcard">>(() => {
+    if (session?.mode !== "mixed" || !session) return [];
+    const base: Array<"quiz" | "typing" | "listening" | "flashcard"> = [
+      "quiz",
+      "typing",
+      "listening",
+      "flashcard",
+    ];
+    const schedule: Array<"quiz" | "typing" | "listening" | "flashcard"> = [];
+    const total = session.questions.length;
+    while (schedule.length < total) {
+      const chunk = [...base];
+      for (let i = chunk.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [chunk[i], chunk[j]] = [chunk[j], chunk[i]];
+      }
+      if (schedule.length > 0 && chunk[0] === schedule[schedule.length - 1]) {
+        [chunk[0], chunk[1]] = [chunk[1], chunk[0]];
+      }
+      schedule.push(...chunk);
+    }
+    return schedule.slice(0, total);
+  }, [session?.sessionId, session?.mode, session?.questions.length]);
+
+  const mixedSubMode: "quiz" | "typing" | "listening" | "flashcard" =
+    session?.mode === "mixed" && session
+      ? mixedSubModeSchedule[session.currentIndex] ?? "quiz"
+      : "quiz";
+
+  const effectiveMode: GameMode | undefined =
+    session?.mode === "mixed" ? mixedSubMode : session?.mode;
+
+  const isActivelyPlaying = Boolean(
+    session && !session.isFinished && !isSelectingMode && !pendingSetupMode
+  );
+
   React.useEffect(() => {
     setTypedInput("");
     setIsFlashcardFlipped(false);
-  }, [session?.currentIndex, session?.mode]);
+  }, [session?.sessionId, session?.currentIndex, session?.mode]);
 
-  // Auto pronunciation in Listening mode
+  // Auto pronunciation in Listening mode (including Listening turns in Mixed mode)
   React.useEffect(() => {
-    if (session && !session.isFinished && session.mode === "listening" && currentCard) {
+    if (isActivelyPlaying && effectiveMode === "listening" && currentCard) {
       soundFX.speak(currentCard.word, "en-US", audioSpeed);
     }
-  }, [session?.currentIndex, session?.mode, currentCard, audioSpeed, session?.isFinished]);
+  }, [isActivelyPlaying, effectiveMode, session?.currentIndex, currentCard, audioSpeed]);
 
-  // Flashcard mode shortcuts
+  // Flashcard mode shortcuts (also active during Flashcard turns in Mixed mode)
   React.useEffect(() => {
-    if (session?.mode !== "flashcard" || session.isFinished) return;
+    if (!isActivelyPlaying || effectiveMode !== "flashcard") return;
 
     const handleFlashcardKeyDown = (e: KeyboardEvent) => {
       if (["INPUT", "TEXTAREA"].includes((e.target as HTMLElement)?.tagName)) return;
@@ -498,7 +534,7 @@ function GamesHubContent() {
 
     window.addEventListener("keydown", handleFlashcardKeyDown);
     return () => window.removeEventListener("keydown", handleFlashcardKeyDown);
-  }, [session?.mode, session?.isFinished, isFlashcardFlipped, answerQuestion]);
+  }, [isActivelyPlaying, effectiveMode, isFlashcardFlipped, answerQuestion]);
 
   // Quiz mode distractors
   const quizOptions = React.useMemo(() => {
@@ -519,11 +555,13 @@ function GamesHubContent() {
     return [...distractors, currentCard].sort(() => 0.5 - Math.random());
   }, [currentCard, allGlobalCards]);
 
-  // Quiz shortcuts (1-4)
+  // Quiz shortcuts (1-4) (also active during Quiz turns in Mixed mode)
   React.useEffect(() => {
-    if (session?.mode !== "quiz" || session.isFinished) return;
+    if (!isActivelyPlaying || effectiveMode !== "quiz") return;
 
     const handleQuizKeyDown = (e: KeyboardEvent) => {
+      if (["INPUT", "TEXTAREA"].includes((e.target as HTMLElement)?.tagName)) return;
+
       const keyMap: Record<string, number> = { "1": 0, "2": 1, "3": 2, "4": 3 };
       if (keyMap[e.key] !== undefined && quizOptions[keyMap[e.key]]) {
         e.preventDefault();
@@ -534,7 +572,7 @@ function GamesHubContent() {
 
     window.addEventListener("keydown", handleQuizKeyDown);
     return () => window.removeEventListener("keydown", handleQuizKeyDown);
-  }, [session?.mode, session?.isFinished, quizOptions, currentCard, answerQuestion]);
+  }, [isActivelyPlaying, effectiveMode, quizOptions, currentCard, answerQuestion]);
 
   // Matching Mode State
   const [selectedEnglishId, setSelectedEnglishId] = React.useState<string | null>(null);
@@ -608,17 +646,6 @@ function GamesHubContent() {
     answerQuestion(isMatch, { userAnswer: trimmed });
     setTypedInput("");
   };
-
-  const mixedSubMode = React.useMemo(() => {
-    if (session?.mode !== "mixed" || !session) return "quiz";
-    const subModes: Array<"quiz" | "typing" | "listening" | "flashcard"> = [
-      "quiz",
-      "typing",
-      "listening",
-      "flashcard",
-    ];
-    return subModes[session.currentIndex % subModes.length];
-  }, [session?.mode, session?.currentIndex]);
 
   const handleRetryWrongCards = () => {
     if (!session || !session.wrongCards || session.wrongCards.length === 0) return;
@@ -1210,8 +1237,27 @@ function GamesHubContent() {
             </div>
           </div>
 
+          {/* MIXED FORMAT INDICATOR BADGE */}
+          {session.mode === "mixed" && currentCard && (
+            <div className="text-center">
+              <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full font-label-sm text-label-sm font-bold bg-secondary-container/60 text-on-secondary-container">
+                <span className="material-symbols-outlined text-[16px]">shuffle</span>
+                <span>
+                  {bi("Mixed format: ", "Định dạng xen kẽ: ")}
+                  {mixedSubMode === "quiz"
+                    ? bi("4-Choice Quiz", "Trắc nghiệm 4 đáp án")
+                    : mixedSubMode === "typing"
+                    ? bi("Context Typing", "Gõ từ ngữ cảnh")
+                    : mixedSubMode === "listening"
+                    ? bi("Listening Dictation", "Nghe chép chính tả")
+                    : bi("Reflex Flashcard", "Flashcard phản xạ")}
+                </span>
+              </div>
+            </div>
+          )}
+
           {/* 1. FLASHCARD MODE STAGE */}
-          {session.mode === "flashcard" && currentCard && (
+          {effectiveMode === "flashcard" && currentCard && (
             <div className="space-y-6 text-center max-w-xl mx-auto">
               <div
                 onClick={() => setIsFlashcardFlipped((prev) => !prev)}
@@ -1301,7 +1347,11 @@ function GamesHubContent() {
                     className="py-3.5 px-6 rounded-full bg-accent-forest hover:bg-primary-container text-on-primary hover:text-accent-forest font-label-lg text-label-lg font-bold flex items-center justify-center gap-2 transition-all shadow-md"
                   >
                     <span className="material-symbols-outlined text-[20px]">check</span>
-                    <span>{bi("Got It (+5 Coins) [2]", "Đã nhớ (+5 Xu) [2]")}</span>
+                    <span>
+                      {session.mode === "mixed"
+                        ? bi("Got It [2]", "Đã nhớ [2]")
+                        : bi("Got It (+5 Coins) [2]", "Đã nhớ (+5 Xu) [2]")}
+                    </span>
                   </button>
                 </div>
               )}
@@ -1309,7 +1359,7 @@ function GamesHubContent() {
           )}
 
           {/* 2. QUIZ MODE STAGE */}
-          {session.mode === "quiz" && currentCard && (
+          {effectiveMode === "quiz" && currentCard && (
             <div className="space-y-6 text-center max-w-2xl mx-auto">
               <div className="p-6 rounded-[24px] bg-surface-canvas border border-hairline-border space-y-1">
                 <span className="font-label-sm text-label-sm font-bold uppercase tracking-wider text-primary">
@@ -1418,13 +1468,14 @@ function GamesHubContent() {
           )}
 
           {/* 4 & 5. TYPING & LISTENING STAGE */}
-          {(session.mode === "typing" || session.mode === "listening") && currentCard && (
+          {(effectiveMode === "typing" || effectiveMode === "listening") && currentCard && (
             <div className="space-y-6 text-center max-w-lg mx-auto">
               <div className="p-6 rounded-[24px] bg-surface-canvas border border-hairline-border space-y-3">
-                {session.mode === "listening" ? (
+                {effectiveMode === "listening" ? (
                   <div className="py-2 space-y-3">
                     <div className="flex items-center justify-center gap-2">
                       <button
+                        type="button"
                         onClick={() => soundFX.speak(currentCard.word, "en-US", audioSpeed)}
                         className="px-6 py-3 rounded-full bg-accent-forest hover:bg-primary-container text-on-primary hover:text-accent-forest font-label-md text-label-md font-bold inline-flex items-center gap-2 shadow-xs transition-colors"
                       >
@@ -1432,6 +1483,7 @@ function GamesHubContent() {
                         <span>{bi(`Play Audio (${audioSpeed}x)`, `Phát âm (${audioSpeed}x)`)}</span>
                       </button>
                       <button
+                        type="button"
                         onClick={() => setAudioSpeed((s) => (s === 1.0 ? 0.8 : 1.0))}
                         className="px-4 py-3 rounded-full bg-surface-card border border-hairline-border font-mono text-label-md font-bold text-accent-forest hover:bg-surface-subtle"
                         title={bi("Toggle playback speed", "Đổi tốc độ đọc audio")}
@@ -1463,6 +1515,7 @@ function GamesHubContent() {
 
               <form onSubmit={handleTypingSubmit} className="space-y-4">
                 <input
+                  key={`${session.sessionId}-${session.currentIndex}`}
                   type="text"
                   autoFocus
                   required
@@ -1499,125 +1552,6 @@ function GamesHubContent() {
                   </button>
                 </div>
               </form>
-            </div>
-          )}
-
-          {/* 6. MIXED MODE STAGE */}
-          {session.mode === "mixed" && currentCard && (
-            <div className="space-y-6 text-center max-w-xl mx-auto">
-              <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full font-label-sm text-label-sm font-bold bg-secondary-container/60 text-on-secondary-container">
-                <span className="material-symbols-outlined text-[16px]">shuffle</span>
-                <span>
-                  {bi("Mixed format: ", "Định dạng xen kẽ: ")}
-                  {mixedSubMode === "quiz"
-                    ? bi("4-Choice Quiz", "Trắc nghiệm 4 đáp án")
-                    : mixedSubMode === "typing"
-                    ? bi("Context Typing", "Gõ từ ngữ cảnh")
-                    : mixedSubMode === "listening"
-                    ? bi("Listening Dictation", "Nghe chép chính tả")
-                    : bi("Reflex Flashcard", "Flashcard phản xạ")}
-                </span>
-              </div>
-
-              {mixedSubMode === "quiz" && (
-                <div className="space-y-4">
-                  <h3 className="font-headline-lg text-headline-lg text-accent-forest font-extrabold">
-                    {currentCard.word}
-                  </h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                    {quizOptions.map((opt, idx) => (
-                      <button
-                        key={`${opt.id}_${idx}`}
-                        onClick={() => answerQuestion(opt.id === currentCard.id, { userAnswer: opt.meaning })}
-                        className="p-4 rounded-2xl border-2 border-hairline-border bg-surface-card hover:border-primary-container hover:bg-surface-container-low transition-all text-left flex items-center justify-between"
-                      >
-                        <span className="font-body-md text-body-md font-semibold text-accent-forest">
-                          {opt.meaning}
-                        </span>
-                        <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-surface-subtle text-text-muted">
-                          [{idx + 1}]
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {mixedSubMode === "typing" && (
-                <form onSubmit={handleTypingSubmit} className="space-y-4 max-w-md mx-auto">
-                  <div className="p-4 rounded-2xl bg-surface-canvas border border-hairline-border font-headline-sm text-headline-sm font-bold text-accent-forest">
-                    {currentCard.meaning}
-                  </div>
-                  <input
-                    type="text"
-                    autoFocus
-                    required
-                    value={typedInput}
-                    onChange={(e) => setTypedInput(e.target.value)}
-                    placeholder={bi("Type the matching English word...", "Gõ từ tiếng Anh tương ứng...")}
-                    className="w-full h-14 px-6 text-center rounded-full bg-surface-canvas border-2 border-hairline-border text-xl font-bold tracking-wide focus:bg-surface-card focus:outline-none focus:border-primary-container"
-                  />
-                  <button
-                    type="submit"
-                    className="w-full py-3 rounded-full bg-accent-forest hover:bg-primary-container text-on-primary hover:text-accent-forest font-label-md text-label-md font-bold transition-colors"
-                  >
-                    {bi("Check Answer", "Kiểm tra đáp án")}
-                  </button>
-                </form>
-              )}
-
-              {mixedSubMode === "listening" && (
-                <form onSubmit={handleTypingSubmit} className="space-y-4 max-w-md mx-auto">
-                  <button
-                    type="button"
-                    onClick={() => soundFX.speak(currentCard.word, "en-US")}
-                    className="px-6 py-3 rounded-full bg-accent-forest hover:bg-primary-container text-on-primary hover:text-accent-forest font-label-md text-label-md font-bold inline-flex items-center gap-2"
-                  >
-                    <span className="material-symbols-outlined text-[20px]">volume_up</span>
-                    <span>{bi("Play Audio", "Nghe phát âm")}</span>
-                  </button>
-                  <input
-                    type="text"
-                    autoFocus
-                    required
-                    value={typedInput}
-                    onChange={(e) => setTypedInput(e.target.value)}
-                    placeholder={bi("Type the word you heard...", "Gõ từ bạn vừa nghe được...")}
-                    className="w-full h-14 px-6 text-center rounded-full bg-surface-canvas border-2 border-hairline-border text-xl font-bold tracking-wide focus:bg-surface-card focus:outline-none focus:border-primary-container"
-                  />
-                  <button
-                    type="submit"
-                    className="w-full py-3 rounded-full bg-accent-forest hover:bg-primary-container text-on-primary hover:text-accent-forest font-label-md text-label-md font-bold transition-colors"
-                  >
-                    {bi("Check", "Kiểm tra")}
-                  </button>
-                </form>
-              )}
-
-              {mixedSubMode === "flashcard" && (
-                <div className="space-y-4 max-w-md mx-auto">
-                  <div className="p-8 rounded-[24px] bg-surface-canvas border border-hairline-border space-y-2">
-                    <h3 className="font-headline-lg text-headline-lg font-bold text-accent-forest">
-                      {currentCard.word}
-                    </h3>
-                    <p className="font-body-md text-body-md text-primary font-semibold">{currentCard.meaning}</p>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <button
-                      onClick={() => answerQuestion(false)}
-                      className="py-3 rounded-full bg-surface-card border-2 border-error/30 text-error hover:bg-error-container font-label-md text-label-md font-bold"
-                    >
-                      {bi("Still Learning", "Chưa thuộc")}
-                    </button>
-                    <button
-                      onClick={() => answerQuestion(true)}
-                      className="py-3 rounded-full bg-accent-forest hover:bg-primary-container text-on-primary hover:text-accent-forest font-label-md text-label-md font-bold"
-                    >
-                      {bi("Got It", "Đã nhớ")}
-                    </button>
-                  </div>
-                </div>
-              )}
             </div>
           )}
         </div>
