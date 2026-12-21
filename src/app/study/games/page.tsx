@@ -461,34 +461,84 @@ function GamesHubContent() {
 
   const currentCard = session?.questions[session?.currentIndex ?? 0];
 
-  const mixedSubModeSchedule = React.useMemo<Array<"quiz" | "typing" | "listening" | "flashcard">>(() => {
+  type MixedSubMode = "quiz" | "typing" | "listening" | "flashcard" | "matching";
+  interface MixedSlot {
+    mode: MixedSubMode;
+    groupId?: number;
+    groupStart?: number;
+    groupEnd?: number;
+  }
+
+  const mixedSchedule = React.useMemo<MixedSlot[]>(() => {
     if (session?.mode !== "mixed" || !session) return [];
-    const base: Array<"quiz" | "typing" | "listening" | "flashcard"> = [
-      "quiz",
-      "typing",
-      "listening",
-      "flashcard",
-    ];
-    const schedule: Array<"quiz" | "typing" | "listening" | "flashcard"> = [];
     const total = session.questions.length;
-    while (schedule.length < total) {
-      const chunk = [...base];
-      for (let i = chunk.length - 1; i > 0; i--) {
+    if (total === 0) return [];
+
+    const shuffle = <T,>(arr: T[]): T[] => {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
-        [chunk[i], chunk[j]] = [chunk[j], chunk[i]];
+        [copy[i], copy[j]] = [copy[j], copy[i]];
       }
-      if (schedule.length > 0 && chunk[0] === schedule[schedule.length - 1]) {
+      return copy;
+    };
+
+    const schedule: MixedSlot[] = [];
+    if (total < 3) {
+      const singleModes: MixedSubMode[] = ["quiz", "typing", "listening", "flashcard"];
+      while (schedule.length < total) {
+        const chunk = shuffle(singleModes);
+        if (schedule.length > 0 && chunk[0] === schedule[schedule.length - 1].mode) {
+          [chunk[0], chunk[1]] = [chunk[1], chunk[0]];
+        }
+        for (const mode of chunk) {
+          if (schedule.length >= total) break;
+          schedule.push({ mode });
+        }
+      }
+      return schedule;
+    }
+
+    const cycleModes: MixedSubMode[] = ["quiz", "typing", "listening", "flashcard", "matching"];
+    let nextGroupId = 1;
+
+    while (schedule.length < total) {
+      const chunk = shuffle(cycleModes);
+      if (schedule.length > 0 && chunk[0] === schedule[schedule.length - 1].mode) {
         [chunk[0], chunk[1]] = [chunk[1], chunk[0]];
       }
-      schedule.push(...chunk);
+      for (const mode of chunk) {
+        if (schedule.length >= total) break;
+        if (mode === "matching") {
+          const remaining = total - schedule.length;
+          if (remaining < 3) continue;
+          const rawSize = 3 + Math.floor(Math.random() * 3); // 3, 4, or 5
+          let maxAllowed = remaining;
+          if (schedule.length === 0 && total >= 4 && total <= 6) {
+            maxAllowed = Math.max(3, total - 2);
+          }
+          const groupSize = Math.min(rawSize, maxAllowed);
+          const groupStart = schedule.length;
+          const groupEnd = groupStart + groupSize - 1;
+          const groupId = nextGroupId++;
+          for (let k = 0; k < groupSize; k++) {
+            schedule.push({ mode: "matching", groupId, groupStart, groupEnd });
+          }
+        } else {
+          schedule.push({ mode });
+        }
+      }
     }
+
     return schedule.slice(0, total);
   }, [session?.sessionId, session?.mode, session?.questions.length]);
 
-  const mixedSubMode: "quiz" | "typing" | "listening" | "flashcard" =
+  const currentMixedSlot =
     session?.mode === "mixed" && session
-      ? mixedSubModeSchedule[session.currentIndex] ?? "quiz"
-      : "quiz";
+      ? mixedSchedule[session.currentIndex] ?? { mode: "quiz" as MixedSubMode }
+      : null;
+
+  const mixedSubMode: MixedSubMode = currentMixedSlot?.mode ?? "quiz";
 
   const effectiveMode: GameMode | undefined =
     session?.mode === "mixed" ? mixedSubMode : session?.mode;
@@ -574,30 +624,60 @@ function GamesHubContent() {
     return () => window.removeEventListener("keydown", handleQuizKeyDown);
   }, [isActivelyPlaying, effectiveMode, quizOptions, currentCard, answerQuestion]);
 
-  // Matching Mode State
+  // Matching Mode State (shared by standalone Matching and Matching rounds in Mixed mode)
   const [selectedEnglishId, setSelectedEnglishId] = React.useState<string | null>(null);
   const [selectedMeaningId, setSelectedMeaningId] = React.useState<string | null>(null);
   const [matchedIds, setMatchedIds] = React.useState<string[]>([]);
+
+  const activeMatchingKey = React.useMemo(() => {
+    if (!session) return "";
+    if (session.mode === "matching") return `${session.sessionId}-all`;
+    if (session.mode === "mixed" && currentMixedSlot?.mode === "matching") {
+      return `${session.sessionId}-g${currentMixedSlot.groupId}`;
+    }
+    return "";
+  }, [session?.sessionId, session?.mode, currentMixedSlot?.mode, currentMixedSlot?.groupId]);
+
+  const activeMatchingCards = React.useMemo(() => {
+    if (!session || !session.questions || session.questions.length === 0) return [];
+    if (session.mode === "matching") return session.questions;
+    if (
+      session.mode === "mixed" &&
+      currentMixedSlot?.mode === "matching" &&
+      currentMixedSlot.groupStart !== undefined &&
+      currentMixedSlot.groupEnd !== undefined
+    ) {
+      return session.questions.slice(currentMixedSlot.groupStart, currentMixedSlot.groupEnd + 1);
+    }
+    return [];
+  }, [
+    session?.sessionId,
+    session?.mode,
+    session?.questions,
+    currentMixedSlot?.mode,
+    currentMixedSlot?.groupId,
+    currentMixedSlot?.groupStart,
+    currentMixedSlot?.groupEnd,
+  ]);
 
   React.useEffect(() => {
     setMatchedIds([]);
     setSelectedEnglishId(null);
     setSelectedMeaningId(null);
-  }, [session?.mode, session?.questions]);
+  }, [activeMatchingKey]);
 
   const matchingTerms = React.useMemo(() => {
-    if (!session || !session.questions || session.questions.length === 0) {
+    if (!activeMatchingKey || activeMatchingCards.length === 0) {
       return { terms: [], meanings: [] };
     }
-    const terms = [...session.questions].sort(() => 0.5 - Math.random());
-    const meanings = [...session.questions].sort(() => 0.5 - Math.random());
+    const terms = [...activeMatchingCards].sort(() => 0.5 - Math.random());
+    const meanings = [...activeMatchingCards].sort(() => 0.5 - Math.random());
     return { terms, meanings };
-  }, [session?.questions]);
+  }, [activeMatchingKey, activeMatchingCards]);
 
   const checkMatch = (enId: string, viId: string) => {
-    const totalPairs = session?.questions.length || 0;
+    const totalPairs = activeMatchingCards.length;
     if (enId === viId) {
-      soundFX.playCorrect();
       const nextMatched = [...matchedIds, enId];
       setMatchedIds(nextMatched);
       setSelectedEnglishId(null);
@@ -607,11 +687,10 @@ function GamesHubContent() {
         confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 } });
       }
       // Truyền đúng cardId để cập nhật SRS level chính xác cho cặp vừa ghép
-      // answerQuestion sẽ tự động gọi finishSession() khi đủ số cặp
+      // answerQuestion sẽ tự động gọi finishSession() khi đủ số câu
       answerQuestion(true, { cardId: enId });
     } else {
-      soundFX.playWrong();
-      const missedCard = session?.questions.find((q) => q.id === enId);
+      const missedCard = activeMatchingCards.find((q) => q.id === enId);
       if (missedCard) {
         recordMatchingMistake(missedCard);
       }
@@ -1214,7 +1293,7 @@ function GamesHubContent() {
               )}
 
               {/* 5 Lives Hearts for Matching */}
-              {session.mode === "matching" && (
+              {effectiveMode === "matching" && (
                 <div className="flex items-center gap-1">
                   {Array.from({ length: 5 }).map((_, i) => (
                     <span
@@ -1250,6 +1329,11 @@ function GamesHubContent() {
                     ? bi("Context Typing", "Gõ từ ngữ cảnh")
                     : mixedSubMode === "listening"
                     ? bi("Listening Dictation", "Nghe chép chính tả")
+                    : mixedSubMode === "matching"
+                    ? bi(
+                        `Speed Matching (${activeMatchingCards.length} pairs)`,
+                        `Nối từ tốc độ (${activeMatchingCards.length} cặp)`
+                      )
                     : bi("Reflex Flashcard", "Flashcard phản xạ")}
                 </span>
               </div>
@@ -1401,7 +1485,7 @@ function GamesHubContent() {
           )}
 
           {/* 3. MATCHING MODE STAGE */}
-          {session.mode === "matching" && (
+          {effectiveMode === "matching" && activeMatchingCards.length > 0 && (
             <div className="space-y-4 max-w-3xl mx-auto">
               <div className="font-body-sm text-body-sm text-center text-text-muted">
                 {bi(
