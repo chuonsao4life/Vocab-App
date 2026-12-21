@@ -6,6 +6,7 @@ import { DeckItem } from "@/lib/data/roadmaps";
 import { soundFX } from "@/lib/audio";
 import { getTodayString, isCardDue } from "@/lib/srs-engine";
 import { useI18n } from "@/lib/i18n";
+import { CustomDropdown, DropdownOption } from "@/components/ui/custom-dropdown";
 
 export interface PreGameModeInfo {
   id: GameMode;
@@ -91,10 +92,37 @@ export function PreGameSetupCard({
     return modeInfo.id === "matching" ? Math.min(raw, 12) : raw;
   }, [availableCards.length, sessionWordCount, modeInfo.id]);
 
+  const deckOptions: DropdownOption[] = React.useMemo(() => {
+    const allDueCount = allCards.filter((c) => isCardDue(c, todayStr)).length;
+    return [
+      {
+        value: "all",
+        label: bi("All My Study Decks", "Tất cả bộ từ của tôi"),
+        badge: bi(`${allCards.length} words`, `${allCards.length} từ`),
+        description: bi(`${allDueCount} due today`, `${allDueCount} từ cần ôn hôm nay`),
+      },
+      ...decks.map((d) => {
+        const deckDueCount = d.cards.filter((c) => isCardDue(c, todayStr)).length;
+        return {
+          value: d.id,
+          label: d.name,
+          badge: bi(`${d.cards.length} words`, `${d.cards.length} từ`),
+          description: bi(`${deckDueCount} due today`, `${deckDueCount} từ cần ôn hôm nay`),
+        };
+      }),
+    ];
+  }, [decks, allCards, todayStr, bi]);
+
   // Allow pressing Enter (when not typing in custom input) to start immediately
   React.useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Enter" && !["INPUT", "SELECT", "TEXTAREA"].includes((e.target as HTMLElement)?.tagName)) {
+      if (e.defaultPrevented) return;
+      const targetEl = e.target as HTMLElement | null;
+      const isDropdownFocused = Boolean(
+        targetEl?.closest('[aria-haspopup="listbox"], [role="listbox"]')
+      );
+      if (isDropdownFocused) return;
+      if (e.key === "Enter" && !["INPUT", "SELECT", "TEXTAREA"].includes(targetEl?.tagName || "")) {
         if (effectiveCount > 0 && !isInsufficientForMatching) {
           e.preventDefault();
           onStart();
@@ -165,23 +193,17 @@ export function PreGameSetupCard({
             {bi(`${dueCount} due / ${selectedCards.length} total`, `${dueCount} đến hạn / ${selectedCards.length} từ`)}
           </span>
         </label>
-        <select
+        <CustomDropdown
           value={selectedDeckId}
-          onChange={(e) => {
+          onChange={(val) => {
             soundFX.playClick();
-            onSelectDeck(e.target.value);
+            onSelectDeck(val);
           }}
-          className="w-full h-12 px-4 rounded-2xl bg-surface-canvas border border-hairline-border text-accent-forest font-label-md font-bold focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
-        >
-          <option value="all">
-            {bi(`All Decks (${allCards.length} words)`, `Tất cả bộ từ (${allCards.length} từ)`)}
-          </option>
-          {decks.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.name} ({d.cards.length} {bi("words", "từ")})
-            </option>
-          ))}
-        </select>
+          options={deckOptions}
+          size="lg"
+          placeholder={bi("Choose a vocabulary deck...", "Chọn một bộ từ vựng...")}
+          buttonClassName="h-12 px-4 rounded-2xl bg-surface-canvas border-hairline-border text-accent-forest font-label-md font-bold"
+        />
 
         {/* 2-Tab Study Scope Selector: Due Today (SRS) vs Free Practice (Cram) */}
         <div className="grid grid-cols-2 gap-2 pt-2">

@@ -35,7 +35,7 @@ import {
   Settings,
 } from "lucide-react";
 import { useGameStore } from "@/lib/store/use-game-store";
-import { useSrsSaver } from "@/lib/store/use-srs-saver";
+import { getActiveStudyDecks, useSrsSaver } from "@/lib/store/use-srs-saver";
 import { useAuth } from "@/components/auth/auth-provider";
 import { formatCurrency } from "@/lib/utils";
 import { getTodayString, isCardDue } from "@/lib/srs-engine";
@@ -92,16 +92,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     soundEnabled,
     setSoundEnabled,
   } = useGameStore();
-  const { decks, savedNotification, clearNotification } = useSrsSaver();
+  const { decks: allStoreDecks, enrolledLibraryDeckIds, savedNotification, clearNotification } = useSrsSaver();
 
   const [userDropdownOpen, setUserDropdownOpen] = React.useState(false);
   const [guestBannerDismissed, setGuestBannerDismissed] = React.useState(false);
   const dropdownRef = React.useRef<HTMLDivElement>(null);
 
   const todayStr = React.useMemo(() => getTodayString(), []);
+  const activeStudyDecks = React.useMemo(
+    () => getActiveStudyDecks(allStoreDecks, enrolledLibraryDeckIds),
+    [allStoreDecks, enrolledLibraryDeckIds]
+  );
   const totalDueCount = React.useMemo(() => {
-    return decks.flatMap((d) => d.cards).filter((c) => isCardDue(c, todayStr)).length;
-  }, [decks, todayStr]);
+    return activeStudyDecks.flatMap((d) => d.cards).filter((c) => isCardDue(c, todayStr)).length;
+  }, [activeStudyDecks, todayStr]);
 
   const [isCollapsed, setIsCollapsed] = React.useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);

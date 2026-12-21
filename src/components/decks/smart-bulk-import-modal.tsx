@@ -146,8 +146,8 @@ export function SmartBulkImportModal({
     [bi]
   );
   // 1. Compact 3 Configuration Dropdowns
-  const [preset, setPreset] = React.useState<PresetType>("basic");
-  const [delimiterType, setDelimiterType] = React.useState<DelimiterType>("comma");
+  const [preset, setPreset] = React.useState<PresetType>("full");
+  const [delimiterType, setDelimiterType] = React.useState<DelimiterType>("pipe");
   const [customDelimiter, setCustomDelimiter] = React.useState<string>("");
   const [duplicateMode, setDuplicateMode] = React.useState<DuplicateMode>("skip");
 
@@ -376,6 +376,21 @@ export function SmartBulkImportModal({
   const validRows = parsedRows.filter((r) => r.isValid);
   const errorRows = parsedRows.filter((r) => !r.isValid);
   const duplicateRows = validRows.filter((r) => r.isDuplicate);
+
+  const showIpaCol =
+    preset === "standard" ||
+    preset === "full" ||
+    preset === "excel6" ||
+    draftRows.some((r) => Boolean(r.phoneticIpa));
+  const showPosCol =
+    preset === "pos_meaning" ||
+    preset === "full" ||
+    preset === "excel6" ||
+    draftRows.some((r) => Boolean(r.partOfSpeech));
+  const showExampleCol =
+    preset === "full" ||
+    preset === "excel6" ||
+    draftRows.some((r) => Boolean(r.exampleEn));
 
   const handleStartEdit = (row: ParsedPreviewRow) => {
     setEditingRowId(row.rowId);
@@ -686,22 +701,46 @@ export function SmartBulkImportModal({
 
           <div className="h-56 min-h-[224px] max-h-[224px] w-full overflow-auto border border-slate-200 dark:border-slate-800 rounded-xl relative bg-white dark:bg-[#121826]">
             {parsedRows.length > 0 ? (
-              <table className="min-w-[840px] w-full text-left border-collapse text-xs">
-                <thead className="sticky top-0 bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-400 z-10 shadow-xs border-b border-slate-200 dark:border-slate-800 font-semibold text-[11px]">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead className="sticky top-0 bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-400 z-20 shadow-xs border-b border-slate-200 dark:border-slate-800 font-semibold text-[11px]">
                   <tr>
                     <th className="py-2.5 px-3 w-12 whitespace-nowrap">#</th>
-                    <th className="py-2.5 px-3 whitespace-nowrap min-w-[140px]">{bi("Word", "Từ vựng")}</th>
-                    <th className="py-2.5 px-3 whitespace-nowrap min-w-[120px]">{bi("IPA", "Phiên âm")}</th>
-                    <th className="py-2.5 px-3 whitespace-nowrap min-w-[90px]">{bi("POS", "Loại từ")}</th>
-                    <th className="py-2.5 px-4 whitespace-nowrap min-w-[200px]">{bi("Meaning", "Nghĩa tiếng Việt")}</th>
-                    <th className="py-2.5 px-4 whitespace-nowrap min-w-[180px]">{bi("Example", "Câu ví dụ")}</th>
-                    <th className="py-2.5 px-3 whitespace-nowrap min-w-[125px]">{bi("Status", "Trạng thái")}</th>
-                    <th className="py-2.5 px-3 w-20 text-right whitespace-nowrap">{bi("Actions", "Thao tác")}</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap min-w-[160px]">{bi("Word", "Từ vựng")}</th>
+                    {showIpaCol && (
+                      <th className="py-2.5 px-3 whitespace-nowrap min-w-[120px]">{bi("IPA", "Phiên âm")}</th>
+                    )}
+                    {showPosCol && (
+                      <th className="py-2.5 px-3 whitespace-nowrap min-w-[90px]">{bi("POS", "Loại từ")}</th>
+                    )}
+                    <th className="py-2.5 px-4 whitespace-nowrap min-w-[180px]">{bi("Meaning", "Nghĩa tiếng Việt")}</th>
+                    {showExampleCol && (
+                      <th className="py-2.5 px-4 whitespace-nowrap min-w-[180px]">{bi("Example", "Câu ví dụ")}</th>
+                    )}
+                    <th className="sticky right-0 z-30 py-2.5 px-3 w-20 text-right whitespace-nowrap bg-slate-50 dark:bg-slate-900 border-l border-slate-200/80 dark:border-slate-800 shadow-[-6px_0_12px_-6px_rgba(15,23,42,0.12)]">
+                      {bi("Actions", "Thao tác")}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-[#121826]">
                   {parsedRows.map((row) => {
                     const isEditing = editingRowId === row.rowId && editDraft !== null;
+                    const stickyActionBg = isEditing
+                      ? "bg-indigo-50 dark:bg-[#1a2238]"
+                      : !row.isValid
+                      ? "bg-rose-50 dark:bg-[#231724]"
+                      : "bg-white dark:bg-[#121826] group-hover:bg-slate-50 dark:group-hover:bg-[#171f30]";
+
+                    const statusTitle = isEditing
+                      ? bi("Editing...", "Đang sửa...")
+                      : !row.isValid
+                      ? row.errorReason || bi("Invalid", "Lỗi")
+                      : row.isDuplicate
+                      ? duplicateMode === "overwrite"
+                        ? bi("Duplicate • Will overwrite", "Trùng • Sẽ ghi đè")
+                        : duplicateMode === "skip"
+                        ? bi("Duplicate • Will skip", "Trùng • Sẽ bỏ qua")
+                        : bi("Duplicate • Will add new", "Trùng • Sẽ thêm mới")
+                      : bi("Valid", "Hợp lệ");
 
                     return (
                       <tr
@@ -709,83 +748,122 @@ export function SmartBulkImportModal({
                         onDoubleClick={() => {
                           if (!isEditing) handleStartEdit(row);
                         }}
-                        className={
+                        className={`group ${
                           isEditing
                             ? "bg-indigo-50/70 dark:bg-indigo-950/30"
                             : row.isValid
                             ? "hover:bg-slate-50 dark:hover:bg-slate-900/60 transition-colors"
                             : "bg-rose-50/50 dark:bg-rose-950/20 text-rose-700 dark:text-rose-400"
-                        }
+                        }`}
                       >
                         <td className="py-2 px-3 font-mono text-[11px] text-slate-400 whitespace-nowrap">
                           {row.index}
                         </td>
 
-                        {/* Từ vựng */}
-                        <td className="py-2 px-3 font-bold font-display text-slate-900 dark:text-white whitespace-nowrap">
-                          {isEditing ? (
-                            <input
-                              type="text"
-                              autoFocus={!editDraft.word || Boolean(editDraft.meaning)}
-                              value={editDraft.word}
-                              onChange={(e) =>
-                                setEditDraft((prev) => (prev ? { ...prev, word: e.target.value } : prev))
-                              }
-                              onKeyDown={handleEditKeyDown}
-                              placeholder="Từ vựng..."
-                              className="w-full min-w-[115px] h-7 px-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                            />
-                          ) : (
-                            row.word || <span className="text-rose-500 italic">Trống</span>
-                          )}
+                        {/* Từ vựng + Icon trạng thái */}
+                        <td className="py-2 px-3 font-bold font-display text-slate-900 dark:text-white">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="inline-flex items-center flex-shrink-0"
+                              title={statusTitle}
+                              aria-label={statusTitle}
+                            >
+                              {isEditing ? (
+                                <Edit2 className="h-3.5 w-3.5 text-indigo-500" />
+                              ) : !row.isValid ? (
+                                <AlertCircle className="h-3.5 w-3.5 text-rose-500" />
+                              ) : row.isDuplicate ? (
+                                duplicateMode === "overwrite" ? (
+                                  <RefreshCw className="h-3.5 w-3.5 text-amber-500" />
+                                ) : duplicateMode === "skip" ? (
+                                  <AlertCircle className="h-3.5 w-3.5 text-slate-400" />
+                                ) : (
+                                  <Copy className="h-3.5 w-3.5 text-indigo-500" />
+                                )
+                              ) : (
+                                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                              )}
+                            </span>
+
+                            {isEditing ? (
+                              <input
+                                type="text"
+                                autoFocus={!editDraft.word || Boolean(editDraft.meaning)}
+                                value={editDraft.word}
+                                onChange={(e) =>
+                                  setEditDraft((prev) => (prev ? { ...prev, word: e.target.value } : prev))
+                                }
+                                onKeyDown={handleEditKeyDown}
+                                placeholder="Từ vựng..."
+                                className="w-full min-w-[115px] h-7 px-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                              />
+                            ) : (
+                              <span
+                                className="truncate max-w-[180px]"
+                                title={row.word || undefined}
+                              >
+                                {row.word || (
+                                  <span className="text-rose-500 italic">
+                                    {bi("Empty", "Trống")}
+                                  </span>
+                                )}
+                              </span>
+                            )}
+                          </div>
                         </td>
 
                         {/* Phiên âm */}
-                        <td className="py-2 px-3 font-mono text-emerald-600 dark:text-emerald-400 text-[11px] whitespace-nowrap">
-                          {isEditing ? (
-                            <input
-                              type="text"
-                              value={editDraft.phoneticIpa}
-                              onChange={(e) =>
-                                setEditDraft((prev) =>
-                                  prev ? { ...prev, phoneticIpa: e.target.value } : prev
-                                )
-                              }
-                              onKeyDown={handleEditKeyDown}
-                              placeholder="/ipa/"
-                              className="w-full min-w-[100px] h-7 px-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-[11px] font-mono text-emerald-600 dark:text-emerald-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                            />
-                          ) : (
-                            row.phoneticIpa || <span className="text-slate-400 font-mono">—</span>
-                          )}
-                        </td>
+                        {showIpaCol && (
+                          <td className="py-2 px-3 font-mono text-emerald-600 dark:text-emerald-400 text-[11px]">
+                            {isEditing ? (
+                              <input
+                                type="text"
+                                value={editDraft.phoneticIpa}
+                                onChange={(e) =>
+                                  setEditDraft((prev) =>
+                                    prev ? { ...prev, phoneticIpa: e.target.value } : prev
+                                  )
+                                }
+                                onKeyDown={handleEditKeyDown}
+                                placeholder="/ipa/"
+                                className="w-full min-w-[100px] h-7 px-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-[11px] font-mono text-emerald-600 dark:text-emerald-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                              />
+                            ) : (
+                              <div className="truncate max-w-[140px]" title={row.phoneticIpa || undefined}>
+                                {row.phoneticIpa || <span className="text-slate-400 font-mono">—</span>}
+                              </div>
+                            )}
+                          </td>
+                        )}
 
                         {/* Loại từ */}
-                        <td className="py-2 px-3 whitespace-nowrap">
-                          {isEditing ? (
-                            <input
-                              type="text"
-                              value={editDraft.partOfSpeech}
-                              onChange={(e) =>
-                                setEditDraft((prev) =>
-                                  prev ? { ...prev, partOfSpeech: e.target.value } : prev
-                                )
-                              }
-                              onKeyDown={handleEditKeyDown}
-                              placeholder="noun/verb..."
-                              className="w-full min-w-[72px] h-7 px-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-[11px] font-mono text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                            />
-                          ) : row.partOfSpeech ? (
-                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                              {row.partOfSpeech}
-                            </span>
-                          ) : (
-                            <span className="text-slate-400 font-mono">—</span>
-                          )}
-                        </td>
+                        {showPosCol && (
+                          <td className="py-2 px-3 whitespace-nowrap">
+                            {isEditing ? (
+                              <input
+                                type="text"
+                                value={editDraft.partOfSpeech}
+                                onChange={(e) =>
+                                  setEditDraft((prev) =>
+                                    prev ? { ...prev, partOfSpeech: e.target.value } : prev
+                                  )
+                                }
+                                onKeyDown={handleEditKeyDown}
+                                placeholder="noun/verb..."
+                                className="w-full min-w-[72px] h-7 px-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-[11px] font-mono text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                              />
+                            ) : row.partOfSpeech ? (
+                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                                {row.partOfSpeech}
+                              </span>
+                            ) : (
+                              <span className="text-slate-400 font-mono">—</span>
+                            )}
+                          </td>
+                        )}
 
                         {/* Nghĩa tiếng Việt */}
-                        <td className="py-2 px-4 text-slate-800 dark:text-slate-200 font-medium whitespace-nowrap">
+                        <td className="py-2 px-4 text-slate-800 dark:text-slate-200 font-medium">
                           {isEditing ? (
                             <input
                               type="text"
@@ -801,66 +879,42 @@ export function SmartBulkImportModal({
                               className="w-full min-w-[170px] h-7 px-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                             />
                           ) : (
-                            row.meaning || <span className="text-rose-500 italic">Trống</span>
+                            <div className="truncate max-w-[280px]" title={row.meaning || undefined}>
+                              {row.meaning || (
+                                <span className="text-rose-500 italic">
+                                  {bi("Empty", "Trống")}
+                                </span>
+                              )}
+                            </div>
                           )}
                         </td>
 
                         {/* Câu ví dụ */}
-                        <td className="py-2 px-4 text-slate-600 dark:text-slate-300 italic text-[11px] whitespace-nowrap">
-                          {isEditing ? (
-                            <input
-                              type="text"
-                              value={editDraft.exampleEn}
-                              onChange={(e) =>
-                                setEditDraft((prev) =>
-                                  prev ? { ...prev, exampleEn: e.target.value } : prev
-                                )
-                              }
-                              onKeyDown={handleEditKeyDown}
-                              placeholder="Câu ví dụ..."
-                              className="w-full min-w-[150px] h-7 px-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-[11px] text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                            />
-                          ) : (
-                            row.exampleEn || <span className="text-slate-400 font-mono">—</span>
-                          )}
-                        </td>
-
-                        {/* Trạng thái */}
-                        <td className="py-2 px-3 whitespace-nowrap">
-                          {isEditing ? (
-                            <span className="text-indigo-600 dark:text-indigo-400 font-semibold text-[11px]">
-                              {bi("Editing...", "Đang sửa...")}
-                            </span>
-                          ) : !row.isValid ? (
-                            <span
-                              className="text-rose-600 dark:text-rose-400 font-semibold text-[11px] inline-flex items-center gap-1"
-                              title={row.errorReason}
-                            >
-                              <AlertCircle className="h-3 w-3" /> {row.errorReason}
-                            </span>
-                          ) : row.isDuplicate ? (
-                            duplicateMode === "overwrite" ? (
-                              <span className="text-amber-600 dark:text-amber-400 font-semibold text-[11px] inline-flex items-center gap-1">
-                                <RefreshCw className="h-3 w-3" /> {bi("Dup • Overwrite", "Trùng • Ghi đè")}
-                              </span>
-                            ) : duplicateMode === "skip" ? (
-                              <span className="text-slate-500 dark:text-slate-400 font-semibold text-[11px] inline-flex items-center gap-1">
-                                <AlertCircle className="h-3 w-3" /> {bi("Dup • Skip", "Trùng • Bỏ qua")}
-                              </span>
+                        {showExampleCol && (
+                          <td className="py-2 pl-4 pr-6 text-slate-600 dark:text-slate-300 italic text-[11px] whitespace-nowrap">
+                            {isEditing ? (
+                              <input
+                                type="text"
+                                value={editDraft.exampleEn}
+                                onChange={(e) =>
+                                  setEditDraft((prev) =>
+                                    prev ? { ...prev, exampleEn: e.target.value } : prev
+                                  )
+                                }
+                                onKeyDown={handleEditKeyDown}
+                                placeholder="Câu ví dụ..."
+                                className="w-full min-w-[150px] h-7 px-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-[11px] text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                              />
                             ) : (
-                              <span className="text-indigo-600 dark:text-indigo-400 font-semibold text-[11px] inline-flex items-center gap-1">
-                                <Copy className="h-3 w-3" /> {bi("Dup • Add New", "Trùng • Thêm mới")}
-                              </span>
-                            )
-                          ) : (
-                            <span className="text-emerald-600 dark:text-emerald-400 font-semibold text-[11px] inline-flex items-center gap-1">
-                              <CheckCircle2 className="h-3 w-3" /> {bi("Valid", "Hợp lệ")}
-                            </span>
-                          )}
-                        </td>
+                              row.exampleEn || <span className="text-slate-400 font-mono">—</span>
+                            )}
+                          </td>
+                        )}
 
-                        {/* Thao tác Sửa / Xóa */}
-                        <td className="py-2 px-3 text-right whitespace-nowrap">
+                        {/* Thao tác Sửa / Xóa (Sticky bên phải) */}
+                        <td
+                          className={`sticky right-0 z-10 py-2 px-3 text-right whitespace-nowrap border-l border-slate-100 dark:border-slate-800/80 shadow-[-6px_0_12px_-6px_rgba(15,23,42,0.08)] transition-colors ${stickyActionBg}`}
+                        >
                           {isEditing ? (
                             <div className="inline-flex items-center gap-1">
                               <button

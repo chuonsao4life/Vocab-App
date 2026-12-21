@@ -226,6 +226,13 @@ function GamesHubContent() {
     CORE_GAME_MODES.some((m) => m.id === initialMode) ? initialMode : "quiz"
   );
   const [selectedDeckId, setSelectedDeckId] = React.useState<string>(initialDeckId);
+
+  // Ensure selectedDeckId always belongs to My Study Decks ("all" or an active study deck)
+  React.useEffect(() => {
+    if (selectedDeckId !== "all" && !decks.some((d) => d.id === selectedDeckId)) {
+      setSelectedDeckId("all");
+    }
+  }, [decks, selectedDeckId]);
   const [isSelectingMode, setIsSelectingMode] = React.useState<boolean>(
     !searchParams.get("mode")
   );

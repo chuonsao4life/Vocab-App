@@ -16,6 +16,7 @@ import { DeleteConfirmModal } from "@/components/decks/delete-confirm-modal";
 import { SmartBulkImportModal } from "@/components/decks/smart-bulk-import-modal";
 import { WordImagePicker } from "@/components/decks/word-image-picker";
 import { SelectGameModeModal } from "@/components/study/select-game-mode-modal";
+import { CustomDropdown, DropdownOption } from "@/components/ui/custom-dropdown";
 import { useI18n } from "@/lib/i18n";
 
 type MainTab = "my-decks" | "library";
@@ -208,6 +209,74 @@ function DecksPageContent() {
     return map;
   }, [folders]);
 
+  const activeCustomFolder = React.useMemo(() => {
+    if (activeFolderId === "all" || activeFolderId === "uncategorized") return null;
+    return folders.find((f) => f.id === activeFolderId) || null;
+  }, [activeFolderId, folders]);
+
+  const openCreateDeckModal = React.useCallback(() => {
+    setNewDeckFolderId(activeCustomFolder ? activeCustomFolder.id : "");
+    setShowCreateDeckModal(true);
+  }, [activeCustomFolder]);
+
+  const sortOptions: DropdownOption[] = React.useMemo(
+    () => [
+      { value: "due_desc", label: bi("Most due words first", "Nhiều từ đến hạn nhất") },
+      { value: "name_asc", label: bi("Name (A–Z)", "Tên A–Z") },
+      { value: "progress_asc", label: bi("Lowest mastery first", "Tiến độ thấp nhất") },
+      { value: "cards_desc", label: bi("Most words first", "Nhiều từ nhất") },
+    ],
+    [bi]
+  );
+
+  const deckLevelOptions: DropdownOption[] = React.useMemo(
+    () => [
+      { value: "A1 - A2", label: "A1 - A2" },
+      { value: "B1 - B2", label: "B1 - B2" },
+      { value: "C1 - C2", label: "C1 - C2" },
+      { value: "IELTS 7.5+", label: "IELTS 7.5+" },
+      { value: "TOEIC 850+", label: "TOEIC 850+" },
+    ],
+    []
+  );
+
+  const editDeckLevelOptions: DropdownOption[] = React.useMemo(
+    () => [...deckLevelOptions, { value: "Tự chọn", label: bi("Custom", "Tự chọn") }],
+    [deckLevelOptions, bi]
+  );
+
+  const folderSelectOptions: DropdownOption[] = React.useMemo(
+    () => [
+      { value: "", label: bi("Uncategorized", "Chưa phân loại") },
+      ...folders.map((f) => ({ value: f.id, label: f.name })),
+    ],
+    [folders, bi]
+  );
+
+  const posOptions: DropdownOption[] = React.useMemo(
+    () => [
+      { value: "noun", label: bi("Noun (n)", "Danh từ (n)") },
+      { value: "verb", label: bi("Verb (v)", "Động từ (v)") },
+      { value: "adj", label: bi("Adjective (adj)", "Tính từ (adj)") },
+      { value: "adv", label: bi("Adverb (adv)", "Trạng từ (adv)") },
+      { value: "phrasal", label: bi("Phrasal Verb", "Cụm động từ") },
+      { value: "idiom", label: bi("Idiom", "Thành ngữ") },
+    ],
+    [bi]
+  );
+
+  const cefrOptions: DropdownOption[] = React.useMemo(
+    () => [
+      { value: "A1", label: "A1" },
+      { value: "A2", label: "A2" },
+      { value: "B1", label: "B1" },
+      { value: "B2", label: "B2" },
+      { value: "C1", label: "C1" },
+      { value: "C2", label: "C2" },
+    ],
+    []
+  );
+
   const folderCounts = React.useMemo(() => {
     const counts: Record<string, number> = {};
     let uncategorized = 0;
@@ -317,8 +386,9 @@ function DecksPageContent() {
       level: newDeckLevel.trim(),
       description: newDeckDesc.trim(),
     });
-    if (newDeckFolderId) {
-      assignDeckToFolder(created.id, newDeckFolderId);
+    const folderToAssign = activeCustomFolder ? activeCustomFolder.id : newDeckFolderId;
+    if (folderToAssign) {
+      assignDeckToFolder(created.id, folderToAssign);
     }
     setNewDeckName("");
     setNewDeckDesc("");
@@ -757,14 +827,7 @@ function DecksPageContent() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setNewDeckFolderId(
-                      activeFolderId !== "all" && activeFolderId !== "uncategorized"
-                        ? activeFolderId
-                        : ""
-                    );
-                    setShowCreateDeckModal(true);
-                  }}
+                  onClick={openCreateDeckModal}
                   className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-primary-container hover:bg-accent-electric text-accent-forest font-headline-sm text-label-lg font-bold shadow-sm transition-all active:scale-[0.98] cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-[22px]">add_circle</span>
@@ -946,25 +1009,16 @@ function DecksPageContent() {
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <span className="material-symbols-outlined text-[18px] text-text-muted">
+                    <span className="material-symbols-outlined text-[18px] text-text-muted shrink-0">
                       sort
                     </span>
-                    <select
+                    <CustomDropdown
                       value={sortBy}
-                      onChange={(e) => setSortBy(e.target.value as DeckSortOption)}
-                      className="h-11 px-4 rounded-full bg-surface-card border border-hairline-border text-xs font-bold text-accent-forest focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
-                    >
-                      <option value="due_desc">
-                        {bi("Most due words first", "Nhiều từ đến hạn nhất")}
-                      </option>
-                      <option value="name_asc">{bi("Name (A–Z)", "Tên A–Z")}</option>
-                      <option value="progress_asc">
-                        {bi("Lowest mastery first", "Tiến độ thấp nhất")}
-                      </option>
-                      <option value="cards_desc">
-                        {bi("Most words first", "Nhiều từ nhất")}
-                      </option>
-                    </select>
+                      onChange={(val) => setSortBy(val as DeckSortOption)}
+                      options={sortOptions}
+                      className="min-w-[205px]"
+                      buttonClassName="h-11 px-4 rounded-full bg-surface-card border-hairline-border text-xs font-bold text-accent-forest"
+                    />
                   </div>
                 </div>
 
@@ -997,7 +1051,7 @@ function DecksPageContent() {
                     <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                       <button
                         type="button"
-                        onClick={() => setShowCreateDeckModal(true)}
+                        onClick={openCreateDeckModal}
                         className="px-6 py-2.5 rounded-full bg-primary-container hover:bg-accent-electric text-accent-forest font-label-md font-bold inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <span className="material-symbols-outlined text-[18px]">add</span>
@@ -1323,14 +1377,7 @@ function DecksPageContent() {
                     {/* Add New Blank Deck Tile */}
                     {!searchQuery && (
                       <div
-                        onClick={() => {
-                          setNewDeckFolderId(
-                            activeFolderId !== "all" && activeFolderId !== "uncategorized"
-                              ? activeFolderId
-                              : ""
-                          );
-                          setShowCreateDeckModal(true);
-                        }}
+                        onClick={openCreateDeckModal}
                         className="rounded-2xl p-8 bg-surface-card/60 border-2 border-dashed border-hairline-border flex flex-col items-center justify-center text-center hover:border-primary hover:bg-surface-card transition-all cursor-pointer group"
                       >
                         <div className="w-14 h-14 rounded-full bg-surface-subtle group-hover:bg-primary-container flex items-center justify-center text-accent-forest transition-colors mb-4">
@@ -1569,17 +1616,12 @@ function DecksPageContent() {
                   <label className="block text-label-sm font-bold text-accent-forest mb-1">
                     {bi("CEFR Level", "Cấp độ CEFR")}
                   </label>
-                  <select
+                  <CustomDropdown
                     value={newDeckLevel}
-                    onChange={(e) => setNewDeckLevel(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl bg-surface-canvas border border-hairline-border focus:ring-2 focus:ring-accent-forest outline-none text-body-sm text-on-surface"
-                  >
-                    <option value="A1 - A2">A1 - A2</option>
-                    <option value="B1 - B2">B1 - B2</option>
-                    <option value="C1 - C2">C1 - C2</option>
-                    <option value="IELTS 7.5+">IELTS 7.5+</option>
-                    <option value="TOEIC 850+">TOEIC 850+</option>
-                  </select>
+                    onChange={setNewDeckLevel}
+                    options={deckLevelOptions}
+                    buttonClassName="h-[42px] px-3 rounded-xl bg-surface-canvas border-hairline-border text-body-sm text-on-surface"
+                  />
                 </div>
                 <div>
                   <label className="block text-label-sm font-bold text-accent-forest mb-1">
@@ -1597,20 +1639,30 @@ function DecksPageContent() {
 
               <div>
                 <label className="block text-label-sm font-bold text-accent-forest mb-1">
-                  {bi("Folder (Optional)", "Thư mục (Tùy chọn)")}
+                  {activeCustomFolder
+                    ? bi("Folder", "Thư mục")
+                    : bi("Folder (Optional)", "Thư mục (Tùy chọn)")}
                 </label>
-                <select
-                  value={newDeckFolderId}
-                  onChange={(e) => setNewDeckFolderId(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-surface-canvas border border-hairline-border focus:ring-2 focus:ring-accent-forest outline-none text-body-sm text-on-surface"
-                >
-                  <option value="">{bi("Uncategorized", "Chưa phân loại")}</option>
-                  {folders.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.name}
-                    </option>
-                  ))}
-                </select>
+                {activeCustomFolder ? (
+                  <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-surface-subtle/80 border border-hairline-border text-body-sm text-accent-forest">
+                    <span className="flex items-center gap-2 font-semibold truncate">
+                      <span className="material-symbols-outlined text-[18px] text-primary">
+                        folder
+                      </span>
+                      <span className="truncate">{activeCustomFolder.name}</span>
+                    </span>
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-primary-container/70 text-accent-forest shrink-0">
+                      {bi("Current folder", "Thư mục hiện tại")}
+                    </span>
+                  </div>
+                ) : (
+                  <CustomDropdown
+                    value={newDeckFolderId}
+                    onChange={setNewDeckFolderId}
+                    options={folderSelectOptions}
+                    buttonClassName="h-[42px] px-3 rounded-xl bg-surface-canvas border-hairline-border text-body-sm text-on-surface"
+                  />
+                )}
               </div>
 
               <div>
@@ -1682,18 +1734,12 @@ function DecksPageContent() {
                   <label className="block text-label-sm font-bold text-accent-forest mb-1">
                     {bi("CEFR Level", "Cấp độ CEFR")}
                   </label>
-                  <select
+                  <CustomDropdown
                     value={editDeckLevel}
-                    onChange={(e) => setEditDeckLevel(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl bg-surface-canvas border border-hairline-border focus:ring-2 focus:ring-accent-forest outline-none text-body-sm"
-                  >
-                    <option value="A1 - A2">A1 - A2</option>
-                    <option value="B1 - B2">B1 - B2</option>
-                    <option value="C1 - C2">C1 - C2</option>
-                    <option value="IELTS 7.5+">IELTS 7.5+</option>
-                    <option value="TOEIC 850+">TOEIC 850+</option>
-                    <option value="Tự chọn">Tự chọn</option>
-                  </select>
+                    onChange={setEditDeckLevel}
+                    options={editDeckLevelOptions}
+                    buttonClassName="h-[42px] px-3 rounded-xl bg-surface-canvas border-hairline-border text-body-sm text-on-surface"
+                  />
                 </div>
                 <div>
                   <label className="block text-label-sm font-bold text-accent-forest mb-1">
@@ -1712,18 +1758,12 @@ function DecksPageContent() {
                 <label className="block text-label-sm font-bold text-accent-forest mb-1">
                   {bi("Folder", "Thư mục")}
                 </label>
-                <select
+                <CustomDropdown
                   value={editDeckFolderId}
-                  onChange={(e) => setEditDeckFolderId(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-surface-canvas border border-hairline-border focus:ring-2 focus:ring-accent-forest outline-none text-body-sm"
-                >
-                  <option value="">{bi("Uncategorized", "Chưa phân loại")}</option>
-                  {folders.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setEditDeckFolderId}
+                  options={folderSelectOptions}
+                  buttonClassName="h-[42px] px-3 rounded-xl bg-surface-canvas border-hairline-border text-body-sm text-on-surface"
+                />
               </div>
 
               <div>
@@ -2083,35 +2123,23 @@ function DecksPageContent() {
                   <label className="block text-label-sm font-bold text-accent-forest mb-1">
                     {bi("Part of Speech", "Từ loại")}
                   </label>
-                  <select
+                  <CustomDropdown
                     value={newPos}
-                    onChange={(e) => setNewPos(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-surface-canvas border border-hairline-border focus:ring-2 focus:ring-accent-forest outline-none text-body-sm"
-                  >
-                    <option value="noun">{bi("Noun (n)", "Danh từ (n)")}</option>
-                    <option value="verb">{bi("Verb (v)", "Động từ (v)")}</option>
-                    <option value="adj">{bi("Adjective (adj)", "Tính từ (adj)")}</option>
-                    <option value="adv">{bi("Adverb (adv)", "Trạng từ (adv)")}</option>
-                    <option value="phrasal">{bi("Phrasal Verb", "Cụm động từ")}</option>
-                    <option value="idiom">{bi("Idiom", "Thành ngữ")}</option>
-                  </select>
+                    onChange={setNewPos}
+                    options={posOptions}
+                    buttonClassName="h-[38px] px-3 rounded-xl bg-surface-canvas border-hairline-border text-body-sm text-on-surface"
+                  />
                 </div>
                 <div>
                   <label className="block text-label-sm font-bold text-accent-forest mb-1">
                     {bi("CEFR Level", "Trình độ CEFR")}
                   </label>
-                  <select
+                  <CustomDropdown
                     value={newCefr}
-                    onChange={(e) => setNewCefr(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-surface-canvas border border-hairline-border focus:ring-2 focus:ring-accent-forest outline-none text-body-sm"
-                  >
-                    <option value="A1">A1</option>
-                    <option value="A2">A2</option>
-                    <option value="B1">B1</option>
-                    <option value="B2">B2</option>
-                    <option value="C1">C1</option>
-                    <option value="C2">C2</option>
-                  </select>
+                    onChange={setNewCefr}
+                    options={cefrOptions}
+                    buttonClassName="h-[38px] px-3 rounded-xl bg-surface-canvas border-hairline-border text-body-sm text-on-surface"
+                  />
                 </div>
               </div>
 

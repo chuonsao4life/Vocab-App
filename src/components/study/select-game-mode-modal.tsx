@@ -111,16 +111,21 @@ export function SelectGameModeModal({
   const router = useRouter();
   const { bi } = useI18n();
   const { decks: allStoreDecks, enrolledLibraryDeckIds } = useSrsSaver();
-  const decks = React.useMemo(() => {
-    const active = getActiveStudyDecks(allStoreDecks, enrolledLibraryDeckIds);
-    if (initialDeckId !== "all" && !active.some((d) => d.id === initialDeckId)) {
-      const target = allStoreDecks.find((d) => d.id === initialDeckId);
-      return target ? [target, ...active] : active;
-    }
-    return active;
-  }, [allStoreDecks, enrolledLibraryDeckIds, initialDeckId]);
+  const decks = React.useMemo(
+    () => getActiveStudyDecks(allStoreDecks, enrolledLibraryDeckIds),
+    [allStoreDecks, enrolledLibraryDeckIds]
+  );
   const { preferredSessionSize, setPreferredSessionSize } = useGameStore();
-  const [selectedDeckId, setSelectedDeckId] = React.useState<string>(initialDeckId);
+  const resolveInitialDeckId = React.useCallback(
+    (candidate: string) => {
+      if (candidate === "all") return "all";
+      return decks.some((d) => d.id === candidate) ? candidate : "all";
+    },
+    [decks]
+  );
+  const [selectedDeckId, setSelectedDeckId] = React.useState<string>(() =>
+    resolveInitialDeckId(initialDeckId)
+  );
   const [selectedCount, setSelectedCount] = React.useState<SessionWordCount>(
     preferredSessionSize ?? 10
   );
@@ -191,11 +196,11 @@ export function SelectGameModeModal({
   // Sync initialDeckId & preferredSessionSize when modal opens
   React.useEffect(() => {
     if (isOpen) {
-      setSelectedDeckId(initialDeckId);
+      setSelectedDeckId(resolveInitialDeckId(initialDeckId));
       setSelectedCount(preferredSessionSize ?? 10);
       setCustomCount("");
     }
-  }, [isOpen, initialDeckId, preferredSessionSize]);
+  }, [isOpen, initialDeckId, resolveInitialDeckId, preferredSessionSize]);
 
   // Compute card count for selected deck
   const allCardsCount = React.useMemo(() => {
@@ -322,7 +327,7 @@ export function SelectGameModeModal({
                 value={selectedDeckId}
                 onChange={(val) => setSelectedDeckId(val)}
                 options={[
-                  { value: "all", label: bi(`All Decks (${allCardsCount} words)`, `Tất cả bộ từ (${allCardsCount} từ)`) },
+                  { value: "all", label: bi(`All My Study Decks (${allCardsCount} words)`, `Tất cả bộ từ của tôi (${allCardsCount} từ)`) },
                   ...decks.map((d) => ({
                     value: d.id,
                     label: `${d.name} (${d.cards.length} ${bi("words", "từ")})`,
