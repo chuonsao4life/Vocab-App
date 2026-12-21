@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useGameStore } from "@/lib/store/use-game-store";
-import { useSrsSaver } from "@/lib/store/use-srs-saver";
+import { getActiveStudyDecks, useSrsSaver } from "@/lib/store/use-srs-saver";
 import { useAuth } from "@/components/auth/auth-provider";
 import { getTodayString, isCardDue, calculateSrsRating } from "@/lib/srs-engine";
 import { computeDashboardStats } from "@/lib/analytics/study-stats";
@@ -26,7 +26,11 @@ export default function HomePage() {
     addCoins,
     recordDailyActivity,
   } = useGameStore();
-  const { decks, updateCardSrs } = useSrsSaver();
+  const { decks: allStoreDecks, enrolledLibraryDeckIds, updateCardSrs } = useSrsSaver();
+  const decks = React.useMemo(
+    () => getActiveStudyDecks(allStoreDecks, enrolledLibraryDeckIds),
+    [allStoreDecks, enrolledLibraryDeckIds]
+  );
 
   const [isModeModalOpen, setIsModeModalOpen] = React.useState(false);
   const [activeCardIndex, setActiveCardIndex] = React.useState(0);
@@ -132,18 +136,24 @@ export default function HomePage() {
     const isCorrect = rating !== "forget";
 
     if (!isGuest && currentActiveCard && !currentActiveCard.id.startsWith("sample-")) {
-      const srsRating = rating === "forget" ? "again" : rating === "medium" ? "good" : "easy";
-      const schedule = calculateSrsRating(currentActiveCard.srsLevel || 0, srsRating, todayStr);
-      updateCardSrs(currentActiveCard.id, schedule, isCorrect);
+      const cardIsDue = isCardDue(currentActiveCard, todayStr);
+      const shouldSkipSrsUpdate = isCorrect && !cardIsDue;
+      const effectiveEarned = shouldSkipSrsUpdate ? 0 : earned;
 
-      if (earned > 0) {
-        addCoins(earned);
+      if (!shouldSkipSrsUpdate) {
+        const srsRating = rating === "forget" ? "again" : rating === "medium" ? "good" : "easy";
+        const schedule = calculateSrsRating(currentActiveCard.srsLevel || 0, srsRating, todayStr);
+        updateCardSrs(currentActiveCard.id, schedule, isCorrect);
+      }
+
+      if (effectiveEarned > 0) {
+        addCoins(effectiveEarned);
       }
       recordDailyActivity();
       const updatedStore = useGameStore.getState();
 
       void syncGamificationDelta({
-        coinsDelta: earned,
+        coinsDelta: effectiveEarned,
         streakCount: updatedStore.currentStreak,
         longestStreak: updatedStore.longestStreak,
         lastStudyDate: todayStr,
@@ -154,7 +164,7 @@ export default function HomePage() {
         mode: "flashcard",
         words_reviewed: 1,
         correct_count: isCorrect ? 1 : 0,
-        coins_earned: earned,
+        coins_earned: effectiveEarned,
         metadata: {
           source: "dashboard_quick_card",
           cardId: currentActiveCard.id,

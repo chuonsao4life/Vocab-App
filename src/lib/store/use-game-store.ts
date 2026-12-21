@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { soundFX } from "@/lib/audio";
-import { calculateSrsRating, getTodayString, type SrsRating } from "@/lib/srs-engine";
+import { calculateSrsRating, getTodayString, isCardDue, type SrsRating } from "@/lib/srs-engine";
 import { aggregateWordsByDate, computeStreakFromLogs } from "@/lib/analytics/study-stats";
 import type { StudyLogItem } from "@/lib/supabase/progress-sync";
 import { useSrsSaver } from "./use-srs-saver";
@@ -49,9 +49,17 @@ export interface AnswerQuestionOptions {
   manualSrsLevel?: number;
 }
 
+export type StudyScope = "due" | "cram";
+
+export interface ModeTimerConfig {
+  enabled: boolean;
+  seconds: number;
+}
+
 interface GameSessionState {
   sessionId: string;
   mode: GameMode;
+  studyScope: StudyScope;
   questions: CardItem[];
   currentIndex: number;
   correctCount: number;
@@ -62,8 +70,10 @@ interface GameSessionState {
   isFinished: boolean;
   rewardClaimed: boolean;
   isRetrySession?: boolean;
-  lives: number; // Dành cho Game Nối từ (Khởi đầu 5 lives)
-  timeRemaining: number; // Đếm ngược 30s cho Quiz / Matching
+  lives: number; // Dành cho Game Nối từ (Khởi đầu 3 lives)
+  timerEnabled: boolean;
+  timeLimit: number;
+  timeRemaining: number; // Đếm ngược theo timeLimit của từng chế độ
   hintsUsed: number;
   srsLevelChanges: Record<string, { from: number; to: number }>;
   wrongCards: CardItem[];
@@ -83,6 +93,8 @@ interface UserEconomyState {
   weeklyGoal: number;
   studyLogs: StudyLogItem[];
   preferredSessionSize: SessionWordCount;
+  preferredStudyScope: StudyScope;
+  timerByMode: Partial<Record<GameMode, ModeTimerConfig>>;
   equippedTheme: "default" | "cyberpunk" | "paper" | "midnight";
   ownedThemes: string[];
   soundEnabled: boolean;
@@ -93,17 +105,28 @@ interface UserEconomyState {
   // Actions
   setSoundEnabled: (enabled: boolean) => void;
   setPreferredSessionSize: (size: SessionWordCount) => void;
+  setPreferredStudyScope: (scope: StudyScope) => void;
+  setModeTimer: (mode: GameMode, config: ModeTimerConfig) => void;
   setWeeklyGoal: (goal: number) => void;
   setStudyLogs: (logs: StudyLogItem[]) => void;
   appendStudyLog: (log: StudyLogItem) => void;
   resetUserProgress: () => void;
   equipTheme: (theme: "default" | "cyberpunk" | "paper" | "midnight") => void;
   buyTheme: (themeId: string, costCoins: number) => boolean;
-  startSession: (mode: GameMode, cards: CardItem[], options?: { isRetrySession?: boolean }) => void;
+  startSession: (
+    mode: GameMode,
+    cards: CardItem[],
+    options?: {
+      isRetrySession?: boolean;
+      timerEnabled?: boolean;
+      timeLimit?: number;
+      studyScope?: StudyScope;
+    }
+  ) => void;
   answerQuestion: (isCorrect: boolean, optionsOrLevel?: number | AnswerQuestionOptions) => void;
   recordMatchingMistake: (card: CardItem) => void;
   useHint: () => number;
-  tickTimer: () => void;
+  tickTimer: (isMatchingTurn?: boolean) => void;
   loseLife: () => void;
   finishSession: () => void;
   addCoins: (amount: number) => void;
@@ -139,6 +162,11 @@ export const useGameStore = create<UserEconomyState>()(
       weeklyGoal: 100,
       studyLogs: [],
       preferredSessionSize: 10,
+      preferredStudyScope: "due",
+      timerByMode: {
+        quiz: { enabled: true, seconds: 30 },
+        matching: { enabled: true, seconds: 30 },
+      },
       equippedTheme: "default",
       ownedThemes: ["default"],
       soundEnabled: true,
@@ -155,6 +183,20 @@ export const useGameStore = create<UserEconomyState>()(
         const normalized: SessionWordCount =
           size === "all" ? "all" : Math.max(1, Math.min(200, Math.floor(size)));
         set({ preferredSessionSize: normalized });
+      },
+
+      setPreferredStudyScope: (scope) => {
+        set({ preferredStudyScope: scope === "cram" ? "cram" : "due" });
+      },
+
+      setModeTimer: (mode, config) => {
+        const safeSeconds = Math.max(5, Math.min(180, Math.floor(config.seconds || 30)));
+        set((state) => ({
+          timerByMode: {
+            ...(state.timerByMode || {}),
+            [mode]: { enabled: Boolean(config.enabled), seconds: safeSeconds },
+          },
+        }));
       },
 
       setWeeklyGoal: (goal) => {
@@ -223,10 +265,13 @@ export const useGameStore = create<UserEconomyState>()(
       },
 
       startSession: (mode, cards, options) => {
+        const timerEnabled = Boolean(options?.timerEnabled);
+        const timeLimit = Math.max(5, Math.floor(options?.timeLimit ?? 30));
         set({
           session: {
             sessionId: `sess_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
             mode,
+            studyScope: options?.studyScope ?? "due",
             questions: cards,
             currentIndex: 0,
             correctCount: 0,
@@ -237,8 +282,10 @@ export const useGameStore = create<UserEconomyState>()(
             isFinished: false,
             rewardClaimed: false,
             isRetrySession: Boolean(options?.isRetrySession),
-            lives: 5,
-            timeRemaining: 30,
+            lives: 3,
+            timerEnabled,
+            timeLimit,
+            timeRemaining: timeLimit,
             hintsUsed: 0,
             srsLevelChanges: {},
             wrongCards: [],
@@ -283,24 +330,42 @@ export const useGameStore = create<UserEconomyState>()(
           .decks.flatMap((d) => d.cards)
           .find((c) => c.id === targetCard.id);
         const oldLevel = latestCardFromDeck?.srsLevel ?? targetCard.srsLevel ?? 0;
+        const todayStr = getTodayString();
+        const existingNextReviewDate =
+          latestCardFromDeck?.nextReviewDate ?? targetCard.nextReviewDate ?? todayStr;
+        const cardIsDue = isCardDue(
+          { nextReviewDate: existingNextReviewDate, srsLevel: oldLevel },
+          todayStr
+        );
 
-        // Tính lịch ôn tập SRS chuẩn qua srs-engine
-        const rating: SrsRating = !isCorrect
-          ? "again"
-          : session.hintsUsed > 0
-          ? "hard"
-          : "good";
-        const schedule = calculateSrsRating(oldLevel, rating, getTodayString());
+        // Chặn tăng quá 1 bậc SRS trong cùng 1 ngày & bảo vệ lịch SRS khi đang Ôn tự do (cram)
+        const shouldSkipSrsUpdate =
+          (isCorrect && !cardIsDue) ||
+          (!isCorrect && !cardIsDue && session.studyScope === "cram");
 
-        if (opts.manualSrsLevel !== undefined) {
-          schedule.newLevel = opts.manualSrsLevel;
-          schedule.level = opts.manualSrsLevel;
+        let newLevel = oldLevel;
+        let nextReviewDate = existingNextReviewDate;
+
+        if (!shouldSkipSrsUpdate) {
+          // Tính lịch ôn tập SRS chuẩn qua srs-engine
+          const rating: SrsRating = !isCorrect
+            ? "again"
+            : session.hintsUsed > 0
+            ? "hard"
+            : "good";
+          const schedule = calculateSrsRating(oldLevel, rating, todayStr);
+
+          if (opts.manualSrsLevel !== undefined) {
+            schedule.newLevel = opts.manualSrsLevel;
+            schedule.level = opts.manualSrsLevel;
+          }
+
+          // Ghi trực tiếp tiến độ học & SRS level mới vào kho từ useSrsSaver (và đồng bộ Supabase nếu đã đăng nhập)
+          useSrsSaver.getState().updateCardSrs(targetCard.id, schedule, isCorrect);
+          newLevel = schedule.newLevel;
+          nextReviewDate = schedule.nextReviewDate;
         }
 
-        // Ghi trực tiếp tiến độ học & SRS level mới vào kho từ useSrsSaver (và đồng bộ Supabase nếu đã đăng nhập)
-        useSrsSaver.getState().updateCardSrs(targetCard.id, schedule, isCorrect);
-
-        const newLevel = schedule.newLevel;
         const newSrsLevelChanges = {
           ...session.srsLevelChanges,
           [targetCard.id]: { from: oldLevel, to: newLevel },
@@ -323,7 +388,8 @@ export const useGameStore = create<UserEconomyState>()(
             baseCoins = HINT_REWARD_TIERS[Math.min(session.hintsUsed, HINT_REWARD_TIERS.length - 1)];
           }
 
-          const earnedCoins = baseCoins + streakBonus;
+          // Không cộng Xu farm cho thẻ chưa đến hạn (đã hoàn thành mốc ôn hôm nay)
+          const earnedCoins = shouldSkipSrsUpdate ? 0 : baseCoins + streakBonus;
           const totalSessionCoins = Math.min(session.sessionCoins + earnedCoins, 5000);
 
           const record: SessionAnswerRecord = {
@@ -331,15 +397,15 @@ export const useGameStore = create<UserEconomyState>()(
             card: {
               ...targetCard,
               srsLevel: newLevel,
-              nextReviewDate: schedule.nextReviewDate,
-              lastReviewedAt: getTodayString(),
+              nextReviewDate,
+              lastReviewedAt: todayStr,
             },
             isCorrect: true,
             userAnswer: opts.userAnswer,
             hintsUsed: session.hintsUsed,
             srsBefore: oldLevel,
             srsAfter: newLevel,
-            nextReviewDate: schedule.nextReviewDate,
+            nextReviewDate,
             coinsEarned: earnedCoins,
           };
 
@@ -368,7 +434,7 @@ export const useGameStore = create<UserEconomyState>()(
               sessionCoins: totalSessionCoins,
               isFinished: isLastQuestion,
               hintsUsed: 0,
-              timeRemaining: 30,
+              timeRemaining: session.timeLimit,
               srsLevelChanges: newSrsLevelChanges,
               wrongCards: session.wrongCards || [],
               results: updatedResults,
@@ -391,15 +457,15 @@ export const useGameStore = create<UserEconomyState>()(
             card: {
               ...targetCard,
               srsLevel: newLevel,
-              nextReviewDate: schedule.nextReviewDate,
-              lastReviewedAt: getTodayString(),
+              nextReviewDate,
+              lastReviewedAt: todayStr,
             },
             isCorrect: false,
             userAnswer: opts.userAnswer,
             hintsUsed: session.hintsUsed,
             srsBefore: oldLevel,
             srsAfter: newLevel,
-            nextReviewDate: schedule.nextReviewDate,
+            nextReviewDate,
             coinsEarned: 0,
           };
 
@@ -414,7 +480,7 @@ export const useGameStore = create<UserEconomyState>()(
               combo: 0,
               isFinished: isLastQuestion,
               hintsUsed: 0,
-              timeRemaining: 30,
+              timeRemaining: session.timeLimit,
               srsLevelChanges: newSrsLevelChanges,
               wrongCards: updatedWrongCards,
               results: updatedResults,
@@ -440,12 +506,20 @@ export const useGameStore = create<UserEconomyState>()(
         return updatedHints;
       },
 
-      tickTimer: () => {
+      tickTimer: (isMatchingTurn = false) => {
         const { session } = get();
-        if (!session || session.isFinished) return;
+        if (!session || session.isFinished || !session.timerEnabled) return;
         if (session.timeRemaining <= 1) {
-          // Hết giờ -> tính là trả lời sai
-          get().answerQuestion(false);
+          if (isMatchingTurn || session.mode === "matching") {
+            get().loseLife();
+            const latest = get().session;
+            if (latest && !latest.isFinished) {
+              set({ session: { ...latest, timeRemaining: latest.timeLimit } });
+            }
+          } else {
+            // Hết giờ -> tính là trả lời sai
+            get().answerQuestion(false);
+          }
         } else {
           const nextTime = session.timeRemaining - 1;
           if (nextTime <= 5) {

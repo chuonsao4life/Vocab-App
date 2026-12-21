@@ -4,8 +4,8 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import confetti from "canvas-confetti";
-import { CardItem, GameMode, SessionWordCount, useGameStore } from "@/lib/store/use-game-store";
-import { useSrsSaver } from "@/lib/store/use-srs-saver";
+import { CardItem, GameMode, SessionWordCount, StudyScope, useGameStore } from "@/lib/store/use-game-store";
+import { getActiveStudyDecks, useSrsSaver } from "@/lib/store/use-srs-saver";
 import { soundFX } from "@/lib/audio";
 import { isAnswerCorrect, normalizeAnswer } from "@/lib/grammar-utils";
 import { getTodayString, isCardDue } from "@/lib/srs-engine";
@@ -165,6 +165,10 @@ function GamesHubContent() {
     longestStreak,
     preferredSessionSize,
     setPreferredSessionSize,
+    preferredStudyScope,
+    setPreferredStudyScope,
+    timerByMode,
+    setModeTimer,
     startSession,
     answerQuestion,
     recordMatchingMistake,
@@ -173,15 +177,40 @@ function GamesHubContent() {
     loseLife,
   } = useGameStore();
 
+  const getModeTimerConfig = React.useCallback(
+    (mode: GameMode) => {
+      const cfg = timerByMode?.[mode];
+      if (cfg) return cfg;
+      return { enabled: mode === "quiz" || mode === "matching", seconds: 30 };
+    },
+    [timerByMode]
+  );
+
   const { syncGamificationDelta, logStudySession } = useAuth();
   const syncedSessionIdRef = React.useRef<string | null>(null);
   const sessionStartTimeRef = React.useRef<number>(Date.now());
 
-  const { decks } = useSrsSaver();
+  const { decks: allStoreDecks, enrolledLibraryDeckIds } = useSrsSaver();
+  const decks = React.useMemo(
+    () => getActiveStudyDecks(allStoreDecks, enrolledLibraryDeckIds),
+    [allStoreDecks, enrolledLibraryDeckIds]
+  );
 
   const initialCountFromUrl = parseCountParam(searchParams.get("count"));
   const [sessionWordCount, setSessionWordCount] = React.useState<SessionWordCount>(
     initialCountFromUrl ?? preferredSessionSize ?? 10
+  );
+  const [studyScope, setStudyScope] = React.useState<StudyScope>(
+    preferredStudyScope ?? "due"
+  );
+
+  const handleSelectStudyScope = React.useCallback(
+    (nextScope: StudyScope) => {
+      soundFX.playClick();
+      setStudyScope(nextScope);
+      setPreferredStudyScope(nextScope);
+    },
+    [setPreferredStudyScope]
   );
 
   const handleSelectSessionWordCount = React.useCallback(
@@ -208,6 +237,26 @@ function GamesHubContent() {
     setPendingSetupMode(modeToSetup);
     setIsSelectingMode(false);
   }, []);
+
+  const handleBackToSetup = React.useCallback(
+    (modeOverride?: GameMode) => {
+      soundFX.playClick();
+      const targetMode = modeOverride || session?.mode || activeMode;
+      setActiveMode(targetMode);
+      setPendingSetupMode(targetMode);
+      setIsSelectingMode(false);
+    },
+    [session?.mode, activeMode]
+  );
+
+  const handleBackToModes = React.useCallback(() => {
+    soundFX.playClick();
+    setPendingSetupMode(null);
+    setIsSelectingMode(true);
+    if (searchParams.get("mode")) {
+      router.replace("/study/games", { scroll: false });
+    }
+  }, [router, searchParams]);
 
   // Audio speed for Listening mode: 1.0x vs 0.8x
   const [audioSpeed, setAudioSpeed] = React.useState<number>(1.0);
@@ -236,15 +285,22 @@ function GamesHubContent() {
     return Math.max(1, Math.min(currentDeckCards.length, sessionWordCount));
   }, [currentDeckCards.length, sessionWordCount]);
 
-  // Sync state if URL query params change
+  // Sync state if URL query params change (including Browser Back/Forward)
+  const prevParamModeRef = React.useRef<string | null>(searchParams.get("mode"));
   React.useEffect(() => {
-    const paramMode = searchParams.get("mode") as GameMode;
+    const paramMode = searchParams.get("mode") as GameMode | null;
     const paramDeck = searchParams.get("deckId");
     const paramCount = parseCountParam(searchParams.get("count"));
     if (paramMode && CORE_GAME_MODES.some((m) => m.id === paramMode)) {
       setActiveMode(paramMode);
-      setIsSelectingMode(false);
+      if (paramMode !== prevParamModeRef.current) {
+        setIsSelectingMode(false);
+      }
+    } else if (!paramMode && prevParamModeRef.current) {
+      setPendingSetupMode(null);
+      setIsSelectingMode(true);
     }
+    prevParamModeRef.current = paramMode;
     if (paramDeck) {
       setSelectedDeckId(paramDeck);
     }
@@ -260,15 +316,11 @@ function GamesHubContent() {
       modeToLaunch: GameMode,
       deckIdToUse: string = selectedDeckId,
       customCards?: CardItem[],
-      countOverride?: SessionWordCount
+      countOverride?: SessionWordCount,
+      scopeOverride?: StudyScope
     ) => {
       const countToUse = countOverride ?? sessionWordCount;
-      setActiveMode(modeToLaunch);
-      setSelectedDeckId(deckIdToUse);
-      setIsSelectingMode(false);
-      setPendingSetupMode(null);
-      setTypedInput("");
-      setIsFlashcardFlipped(false);
+      const scopeToUse = scopeOverride ?? studyScope;
 
       let pool = customCards || allGlobalCards;
       if (!customCards && deckIdToUse !== "all") {
@@ -278,7 +330,13 @@ function GamesHubContent() {
         }
       }
 
-      if (pool.length === 0) return;
+      if (pool.length === 0) {
+        setActiveMode(modeToLaunch);
+        setSelectedDeckId(deckIdToUse);
+        setPendingSetupMode(modeToLaunch);
+        setIsSelectingMode(false);
+        return;
+      }
 
       let selectedQuestions: CardItem[] = [];
       const isRetry = Boolean(customCards && customCards.length > 0);
@@ -288,11 +346,19 @@ function GamesHubContent() {
         const uniqueWrong = Array.from(new Map(customCards.map((c) => [c.id, c])).values());
         selectedQuestions = uniqueWrong.sort(() => 0.5 - Math.random());
       } else {
-        // Ưu tiên thẻ đến hạn / quá hạn / mới (Level 0) trước, rồi mới lấy ngẫu nhiên các thẻ còn lại
         const todayStr = getTodayString();
         const dueCards = pool.filter((c) => isCardDue(c, todayStr)).sort(() => 0.5 - Math.random());
         const otherCards = pool.filter((c) => !isCardDue(c, todayStr)).sort(() => 0.5 - Math.random());
-        const prioritized = [...dueCards, ...otherCards];
+        // Chế độ "due" chỉ lấy từ cần ôn hôm nay (không nhồi từ đã thuộc); chế độ "cram" lấy tất cả
+        const prioritized = scopeToUse === "due" ? dueCards : [...dueCards, ...otherCards];
+
+        if (prioritized.length === 0 || (modeToLaunch === "matching" && prioritized.length < 4)) {
+          setActiveMode(modeToLaunch);
+          setSelectedDeckId(deckIdToUse);
+          setPendingSetupMode(modeToLaunch);
+          setIsSelectingMode(false);
+          return;
+        }
 
         const desiredCount =
           countToUse === "all"
@@ -300,35 +366,39 @@ function GamesHubContent() {
             : Math.max(1, Math.min(prioritized.length, countToUse));
 
         if (modeToLaunch === "matching") {
-          // Matching hiển thị lưới ghép cặp: giữ tối đa 12 cặp mỗi màn để gọn gàng, tối thiểu 4 nếu có thể
           const matchingTarget = Math.min(desiredCount, 12);
-          if (prioritized.length >= matchingTarget && matchingTarget >= 4) {
-            selectedQuestions = prioritized.slice(0, matchingTarget);
-          } else if (prioritized.length < 4) {
-            const seen = new Set(prioritized.map((c) => c.id));
-            const padding = allGlobalCards
-              .filter((c) => !seen.has(c.id))
-              .slice(0, 4 - prioritized.length);
-            selectedQuestions = [...prioritized, ...padding];
-          } else {
-            selectedQuestions = prioritized.slice(0, matchingTarget);
-          }
+          selectedQuestions = prioritized.slice(0, matchingTarget);
         } else {
           selectedQuestions = prioritized.slice(0, desiredCount);
         }
       }
 
-      startSession(modeToLaunch, selectedQuestions, { isRetrySession: isRetry });
+      setActiveMode(modeToLaunch);
+      setSelectedDeckId(deckIdToUse);
+      setIsSelectingMode(false);
+      setPendingSetupMode(null);
+      setTypedInput("");
+      setIsFlashcardFlipped(false);
+
+      const timerCfg = getModeTimerConfig(modeToLaunch);
+      startSession(modeToLaunch, selectedQuestions, {
+        isRetrySession: isRetry,
+        timerEnabled: timerCfg.enabled,
+        timeLimit: timerCfg.seconds,
+        studyScope: scopeToUse,
+      });
 
       // Không ghi đè URL query ?count=... khi đang Retry danh sách từ sai (tránh re-sync lại toàn bộ bộ từ)
       if (!isRetry) {
-        router.replace(
-          `/study/games?mode=${modeToLaunch}&deckId=${deckIdToUse}&count=${countToUse}`,
-          { scroll: false }
-        );
+        const targetUrl = `/study/games?mode=${modeToLaunch}&deckId=${deckIdToUse}&count=${countToUse}`;
+        if (!searchParams.get("mode")) {
+          router.push(targetUrl, { scroll: false });
+        } else {
+          router.replace(targetUrl, { scroll: false });
+        }
       }
     },
-    [allGlobalCards, decks, selectedDeckId, sessionWordCount, startSession, router]
+    [allGlobalCards, decks, selectedDeckId, sessionWordCount, studyScope, getModeTimerConfig, startSession, router, searchParams]
   );
 
   // Mount effect: show Pre-Game Setup when ?mode= is opened directly (unless ?autostart=1 from SelectGameModeModal)
@@ -448,17 +518,6 @@ function GamesHubContent() {
     logStudySession,
   ]);
 
-  // Timer: 30s countdown for timed modes (only while actively playing, never on Setup or Hub)
-  React.useEffect(() => {
-    if (!session || session.isFinished || isSelectingMode || pendingSetupMode) return;
-    if (session.mode === "quiz" || session.mode === "matching") {
-      const interval = setInterval(() => {
-        tickTimer();
-      }, 1000);
-      return () => clearInterval(interval);
-    }
-  }, [session?.isFinished, session?.mode, isSelectingMode, pendingSetupMode, tickTimer]);
-
   const currentCard = session?.questions[session?.currentIndex ?? 0];
 
   type MixedSubMode = "quiz" | "typing" | "listening" | "flashcard" | "matching";
@@ -546,6 +605,15 @@ function GamesHubContent() {
   const isActivelyPlaying = Boolean(
     session && !session.isFinished && !isSelectingMode && !pendingSetupMode
   );
+
+  // Timer: optional per-mode countdown (only while actively playing, never on Setup or Hub)
+  React.useEffect(() => {
+    if (!isActivelyPlaying || !session?.timerEnabled) return;
+    const interval = setInterval(() => {
+      tickTimer(effectiveMode === "matching");
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [isActivelyPlaying, session?.timerEnabled, effectiveMode, tickTimer]);
 
   React.useEffect(() => {
     setTypedInput("");
@@ -1235,14 +1303,57 @@ function GamesHubContent() {
           decks={decks}
           selectedDeckId={selectedDeckId}
           onSelectDeck={(deckId) => setSelectedDeckId(deckId)}
+          studyScope={studyScope}
+          onChangeStudyScope={handleSelectStudyScope}
           sessionWordCount={sessionWordCount}
           onSelectWordCount={handleSelectSessionWordCount}
+          timerEnabled={getModeTimerConfig(pendingSetupMode).enabled}
+          timeLimit={getModeTimerConfig(pendingSetupMode).seconds}
+          onChangeTimer={(enabled, seconds) =>
+            setModeTimer(pendingSetupMode, { enabled, seconds })
+          }
           onStart={() => handleLaunchGame(pendingSetupMode, selectedDeckId)}
-          onBack={() => {
-            setPendingSetupMode(null);
-            setIsSelectingMode(true);
-          }}
+          onBack={handleBackToModes}
         />
+      )}
+
+      {/* ========================================================================= */}
+      {/* EMPTY DECK FALLBACK (AVOIDS BLANK DEAD-END SCREEN) */}
+      {/* ========================================================================= */}
+      {!isSelectingMode && !pendingSetupMode && (!session || currentDeckCards.length === 0) && (
+        <div className="bg-surface-card rounded-[28px] p-8 sm:p-10 border border-hairline-border shadow-xl max-w-xl mx-auto text-center space-y-5">
+          <div className="w-16 h-16 rounded-full bg-surface-subtle text-text-muted flex items-center justify-center mx-auto">
+            <span className="material-symbols-outlined text-[32px]">inbox</span>
+          </div>
+          <div className="space-y-1.5">
+            <h2 className="font-headline-md text-headline-md text-accent-forest font-extrabold">
+              {bi("No vocabulary words available", "Chưa có từ vựng để ôn tập")}
+            </h2>
+            <p className="font-body-sm text-body-sm text-text-muted">
+              {bi(
+                "The selected deck is empty or the session is not ready. Go back to choose another deck or mode.",
+                "Bộ từ đang chọn chưa có từ nào hoặc phiên học chưa sẵn sàng. Vui lòng quay lại để chọn bộ từ hoặc chế độ khác."
+              )}
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => handleBackToSetup()}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-full bg-accent-forest hover:bg-primary-container text-primary-container hover:text-accent-forest font-label-md font-bold transition-colors cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[18px]">arrow_back</span>
+              <span>{bi("Back to Setup", "Quay lại thiết lập")}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleBackToModes}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-full bg-surface-subtle hover:bg-surface-canvas text-accent-forest font-label-md font-bold border border-hairline-border transition-colors cursor-pointer"
+            >
+              <span>{bi("Choose Another Mode", "Chọn chế độ khác")}</span>
+            </button>
+          </div>
+        </div>
       )}
 
       {/* ========================================================================= */}
@@ -1253,9 +1364,23 @@ function GamesHubContent() {
           {/* Top Stage HUD Bar */}
           <div className="flex items-center justify-between flex-wrap gap-4 border-b border-hairline-border pb-5">
             <div className="flex items-center gap-3 flex-wrap">
+              <button
+                type="button"
+                onClick={() => handleBackToSetup()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-label-sm font-bold bg-surface-canvas hover:bg-surface-subtle text-accent-forest border border-hairline-border transition-colors cursor-pointer"
+                title={bi("Back to session setup", "Quay lại thiết lập phiên ôn tập")}
+              >
+                <span className="material-symbols-outlined text-[16px]">arrow_back</span>
+                <span>{bi("Back", "Quay lại")}</span>
+              </button>
               <span className="px-3 py-1 rounded-full bg-surface-subtle text-accent-forest font-label-sm text-label-sm font-bold uppercase">
                 {localizedModes.find((m) => m.id === session.mode)?.name}
               </span>
+              {session.studyScope === "cram" && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border border-amber-300/80 dark:border-amber-700/60 font-label-sm text-xs font-bold">
+                  {bi("Free Practice", "Ôn tự do")}
+                </span>
+              )}
               {session.isRetrySession && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-error-container text-on-error-container font-label-sm text-xs font-bold">
                   <span className="material-symbols-outlined text-[14px]">replay</span>
@@ -1270,41 +1395,70 @@ function GamesHubContent() {
                 {session.questions.length}
               </span>
               <button
-                onClick={() => setIsSelectingMode(true)}
+                type="button"
+                onClick={handleBackToModes}
                 className="px-3 py-1 rounded-full text-label-sm font-bold bg-surface-canvas hover:bg-surface-subtle text-text-muted hover:text-accent-forest border border-hairline-border transition-colors cursor-pointer"
               >
                 {bi("Change Mode", "Đổi chế độ")}
               </button>
             </div>
 
-            <div className="flex items-center gap-3">
-              {/* 30s Countdown Clock */}
-              {(session.mode === "quiz" || session.mode === "matching") && (
-                <div
-                  className={`flex items-center gap-1.5 px-3.5 py-1 rounded-full font-mono text-label-md font-bold border transition-colors ${
-                    session.timeRemaining <= 5
-                      ? "bg-error-container text-error border-error animate-pulse"
-                      : "bg-surface-subtle text-accent-forest border-hairline-border"
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-[16px]">schedule</span>
-                  <span>{session.timeRemaining}s</span>
-                </div>
-              )}
+            <div className="flex items-center gap-3 flex-wrap">
+              {/* Countdown Clock Pill (when timer is enabled for this session) */}
+              {session.timerEnabled && (() => {
+                const limit = Math.max(1, session.timeLimit || 30);
+                const ratio = session.timeRemaining / limit;
+                const isDanger = session.timeRemaining <= 5;
+                const isWarning = !isDanger && ratio <= 0.4;
+                return (
+                  <div
+                    className={`flex items-center gap-1.5 px-3.5 py-1 rounded-full font-mono text-label-md font-bold border transition-colors ${
+                      isDanger
+                        ? "bg-error-container text-error border-error animate-pulse"
+                        : isWarning
+                        ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700"
+                        : "bg-surface-subtle text-accent-forest border-hairline-border"
+                    }`}
+                    title={bi("Remaining time", "Thời gian còn lại")}
+                  >
+                    <span className="material-symbols-outlined text-[16px]">schedule</span>
+                    <span className="tabular-nums">{session.timeRemaining}s</span>
+                  </div>
+                );
+              })()}
 
-              {/* 5 Lives Hearts for Matching */}
+              {/* 3 Lives Hearts for Matching */}
               {effectiveMode === "matching" && (
-                <div className="flex items-center gap-1">
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <span
-                      key={i}
-                      className={`material-symbols-outlined text-[18px] ${
-                        i < session.lives ? "text-error fill-1" : "text-outline-variant"
-                      }`}
-                    >
-                      favorite
-                    </span>
-                  ))}
+                <div
+                  className={`flex items-center gap-1.5 px-3 py-1 rounded-full border transition-colors ${
+                    session.lives <= 1
+                      ? "bg-error-container/70 border-error/50 text-error animate-pulse"
+                      : "bg-surface-subtle border-hairline-border text-accent-forest"
+                  }`}
+                  title={bi(
+                    `Remaining mistakes: ${session.lives}/3`,
+                    `Số lần sai còn lại: ${session.lives}/3`
+                  )}
+                >
+                  <div className="flex items-center gap-0.5">
+                    {Array.from({ length: 3 }).map((_, i) => {
+                      const alive = i < session.lives;
+                      return (
+                        <span
+                          key={i}
+                          className={`material-symbols-outlined text-[18px] transition-all duration-300 ${
+                            alive ? "text-error scale-100" : "text-outline-variant/60 scale-90"
+                          }`}
+                          style={{ fontVariationSettings: alive ? "'FILL' 1" : "'FILL' 0" }}
+                        >
+                          favorite
+                        </span>
+                      );
+                    })}
+                  </div>
+                  <span className="font-mono text-xs font-extrabold tabular-nums">
+                    {bi(`${session.lives}/3 left`, `Còn ${session.lives}/3`)}
+                  </span>
                 </div>
               )}
 
@@ -1315,6 +1469,36 @@ function GamesHubContent() {
               </div>
             </div>
           </div>
+
+          {/* Visual Countdown Progress Bar (when timer is enabled) */}
+          {session.timerEnabled && (() => {
+            const limit = Math.max(1, session.timeLimit || 30);
+            const pct = Math.max(0, Math.min(100, (session.timeRemaining / limit) * 100));
+            const isDanger = session.timeRemaining <= 5;
+            const isWarning = !isDanger && pct <= 40;
+            return (
+              <div className="-mt-4 space-y-1">
+                <div className="w-full h-2 rounded-full bg-surface-subtle overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-[width] duration-1000 ease-linear ${
+                      isDanger ? "bg-error" : isWarning ? "bg-amber-500" : "bg-primary"
+                    }`}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+                <div className="flex justify-between font-mono text-[11px] font-semibold text-text-muted">
+                  <span>{bi("Time remaining", "Thời gian còn lại")}</span>
+                  <span
+                    className={`tabular-nums ${
+                      isDanger ? "text-error font-bold" : isWarning ? "text-amber-600 dark:text-amber-400" : ""
+                    }`}
+                  >
+                    {session.timeRemaining}s / {limit}s
+                  </span>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* MIXED FORMAT INDICATOR BADGE */}
           {session.mode === "mixed" && currentCard && (
@@ -1489,8 +1673,8 @@ function GamesHubContent() {
             <div className="space-y-4 max-w-3xl mx-auto">
               <div className="font-body-sm text-body-sm text-center text-text-muted">
                 {bi(
-                  "Match each English word on the left with its meaning on the right. Each mistake costs 1 Heart.",
-                  "Ghép từ tiếng Anh ở cột trái với nghĩa tiếng Việt ở cột phải. Mỗi lần ghép sai bạn sẽ mất 1 Trái tim."
+                  "Match each English word on the left with its meaning on the right. Max 3 mistakes — each wrong match costs 1 Heart.",
+                  "Ghép từ tiếng Anh ở cột trái với nghĩa tiếng Việt ở cột phải. Tối đa 3 lần sai — mỗi lần ghép sai bạn sẽ mất 1 Trái tim."
                 )}
               </div>
 
@@ -1714,6 +1898,7 @@ function GamesHubContent() {
           {/* Action Navigation Buttons */}
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
             <button
+              type="button"
               onClick={() => handleLaunchGame(activeMode, selectedDeckId)}
               className="flex-1 py-3 px-5 rounded-full bg-accent-forest hover:bg-primary-container text-on-primary hover:text-accent-forest font-label-md text-label-md font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
@@ -1721,14 +1906,26 @@ function GamesHubContent() {
               <span>{bi("Play Again", "Chơi lại ván mới")}</span>
             </button>
             <button
-              onClick={() => setIsSelectingMode(true)}
+              type="button"
+              onClick={() => handleBackToSetup(session.mode)}
+              className="flex-1 py-3 px-5 rounded-full bg-surface-subtle hover:bg-surface-canvas text-accent-forest font-label-md text-label-md font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-hairline-border"
+            >
+              <span className="material-symbols-outlined text-[18px]">tune</span>
+              <span>{bi("Customize & Replay", "Tùy chỉnh & Chơi lại")}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleBackToModes}
               className="flex-1 py-3 px-5 rounded-full bg-surface-subtle hover:bg-surface-canvas text-accent-forest font-label-md text-label-md font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-hairline-border"
             >
               <span className="material-symbols-outlined text-[18px]">sports_esports</span>
               <span>{bi("Switch Mode", "Chọn chế độ khác")}</span>
             </button>
             <Link href="/" className="flex-1">
-              <button className="w-full py-3 px-5 rounded-full bg-surface-card hover:bg-surface-subtle text-accent-forest font-label-md text-label-md font-bold transition-colors border border-hairline-border cursor-pointer">
+              <button
+                type="button"
+                className="w-full py-3 px-5 rounded-full bg-surface-card hover:bg-surface-subtle text-accent-forest font-label-md text-label-md font-bold transition-colors border border-hairline-border cursor-pointer"
+              >
                 {bi("Back to Overview", "Về Dashboard")}
               </button>
             </Link>

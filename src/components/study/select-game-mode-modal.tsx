@@ -16,7 +16,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { GameMode, SessionWordCount, useGameStore } from "@/lib/store/use-game-store";
-import { useSrsSaver } from "@/lib/store/use-srs-saver";
+import { getActiveStudyDecks, useSrsSaver } from "@/lib/store/use-srs-saver";
 import { soundFX } from "@/lib/audio";
 import { ModalPortal } from "@/components/ui/modal-portal";
 import { CustomDropdown } from "@/components/ui/custom-dropdown";
@@ -110,7 +110,15 @@ export function SelectGameModeModal({
 }: SelectGameModeModalProps) {
   const router = useRouter();
   const { bi } = useI18n();
-  const { decks } = useSrsSaver();
+  const { decks: allStoreDecks, enrolledLibraryDeckIds } = useSrsSaver();
+  const decks = React.useMemo(() => {
+    const active = getActiveStudyDecks(allStoreDecks, enrolledLibraryDeckIds);
+    if (initialDeckId !== "all" && !active.some((d) => d.id === initialDeckId)) {
+      const target = allStoreDecks.find((d) => d.id === initialDeckId);
+      return target ? [target, ...active] : active;
+    }
+    return active;
+  }, [allStoreDecks, enrolledLibraryDeckIds, initialDeckId]);
   const { preferredSessionSize, setPreferredSessionSize } = useGameStore();
   const [selectedDeckId, setSelectedDeckId] = React.useState<string>(initialDeckId);
   const [selectedCount, setSelectedCount] = React.useState<SessionWordCount>(
