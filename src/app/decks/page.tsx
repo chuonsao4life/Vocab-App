@@ -14,6 +14,7 @@ import { VocabTable } from "@/components/decks/vocab-table";
 import { EditWordModal } from "@/components/decks/edit-word-modal";
 import { DeleteConfirmModal } from "@/components/decks/delete-confirm-modal";
 import { SmartBulkImportModal } from "@/components/decks/smart-bulk-import-modal";
+import { ExportDeckModal } from "@/components/decks/export-deck-modal";
 import { WordImagePicker } from "@/components/decks/word-image-picker";
 import { SelectGameModeModal } from "@/components/study/select-game-mode-modal";
 import { CustomDropdown, DropdownOption } from "@/components/ui/custom-dropdown";
@@ -93,6 +94,7 @@ function DecksPageContent() {
   const [deleteDeckTarget, setDeleteDeckTarget] = React.useState<DeckItem | null>(null);
   const [resetSrsDeckTarget, setResetSrsDeckTarget] = React.useState<DeckItem | null>(null);
   const [moveDeckTarget, setMoveDeckTarget] = React.useState<DeckItem | null>(null);
+  const [exportDeckTarget, setExportDeckTarget] = React.useState<DeckItem | null>(null);
   const [folderModalState, setFolderModalState] = React.useState<{
     mode: "create" | "rename";
     folder?: DeckFolder;
@@ -744,6 +746,15 @@ function DecksPageContent() {
                   </button>
                   <button
                     type="button"
+                    disabled={selectedDeck.cards.length === 0}
+                    onClick={() => setExportDeckTarget(selectedDeck)}
+                    className="px-5 py-2.5 rounded-full bg-surface-subtle hover:bg-surface-variant text-accent-forest font-label-lg font-bold transition-all flex items-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    <span className="material-symbols-outlined text-[18px]">download</span>
+                    <span>{bi("Export", "Xuất file")}</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => {
                       setSelectedDeckForModal(selectedDeck.id);
                       setIsModeModalOpen(true);
@@ -1188,6 +1199,21 @@ function DecksPageContent() {
                                         drive_file_move
                                       </span>
                                       <span>{bi("Move to Folder...", "Chuyển vào thư mục...")}</span>
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      disabled={totalWords === 0}
+                                      onClick={() => {
+                                        setOpenMenuDeckId(null);
+                                        setExportDeckTarget(deck);
+                                      }}
+                                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs font-semibold text-accent-forest hover:bg-surface-subtle disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                                    >
+                                      <span className="material-symbols-outlined text-[17px] text-primary">
+                                        download
+                                      </span>
+                                      <span>{bi("Export Deck...", "Xuất bộ từ...")}</span>
                                     </button>
 
                                     <button
@@ -2255,6 +2281,13 @@ function DecksPageContent() {
           }}
         />
       )}
+
+      {/* EXPORT DECK MODAL */}
+      <ExportDeckModal
+        deck={exportDeckTarget}
+        onClose={() => setExportDeckTarget(null)}
+        onExportComplete={showToast}
+      />
 
       {/* SELECT GAME MODE MODAL */}
       <SelectGameModeModal

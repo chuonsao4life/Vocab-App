@@ -12,6 +12,7 @@ import {
   Trash2,
   Check,
   RotateCcw,
+  BookmarkCheck,
 } from "lucide-react";
 import { CardItem } from "@/lib/store/use-game-store";
 import { stripHtmlTags } from "@/lib/importer/anki-excel-importer";
@@ -57,6 +58,50 @@ interface SmartBulkImportModalProps {
 export type PresetType = "basic" | "standard" | "pos_meaning" | "full" | "excel6";
 export type DelimiterType = "tab" | "comma" | "semicolon" | "pipe" | "dash" | "custom";
 export type DuplicateMode = "skip" | "overwrite" | "keep_both";
+
+interface BulkImportDefaultConfig {
+  preset: PresetType;
+  delimiterType: DelimiterType;
+  customDelimiter: string;
+  duplicateMode: DuplicateMode;
+}
+
+const BULK_IMPORT_DEFAULT_STORAGE_KEY = "vocabapp-bulk-import-default-config-v1";
+
+const VALID_PRESETS: PresetType[] = ["basic", "standard", "pos_meaning", "full", "excel6"];
+const VALID_DELIMITERS: DelimiterType[] = ["tab", "comma", "semicolon", "pipe", "dash", "custom"];
+const VALID_DUPLICATE_MODES: DuplicateMode[] = ["skip", "overwrite", "keep_both"];
+
+const SYSTEM_DEFAULT_CONFIG: BulkImportDefaultConfig = {
+  preset: "full",
+  delimiterType: "pipe",
+  customDelimiter: "",
+  duplicateMode: "skip",
+};
+
+function loadSavedDefaultConfig(): BulkImportDefaultConfig {
+  if (typeof window === "undefined") return SYSTEM_DEFAULT_CONFIG;
+  try {
+    const raw = window.localStorage.getItem(BULK_IMPORT_DEFAULT_STORAGE_KEY);
+    if (!raw) return SYSTEM_DEFAULT_CONFIG;
+    const parsed = JSON.parse(raw) as Partial<BulkImportDefaultConfig>;
+    return {
+      preset: VALID_PRESETS.includes(parsed.preset as PresetType)
+        ? (parsed.preset as PresetType)
+        : SYSTEM_DEFAULT_CONFIG.preset,
+      delimiterType: VALID_DELIMITERS.includes(parsed.delimiterType as DelimiterType)
+        ? (parsed.delimiterType as DelimiterType)
+        : SYSTEM_DEFAULT_CONFIG.delimiterType,
+      customDelimiter:
+        typeof parsed.customDelimiter === "string" ? parsed.customDelimiter : "",
+      duplicateMode: VALID_DUPLICATE_MODES.includes(parsed.duplicateMode as DuplicateMode)
+        ? (parsed.duplicateMode as DuplicateMode)
+        : SYSTEM_DEFAULT_CONFIG.duplicateMode,
+    };
+  } catch {
+    return SYSTEM_DEFAULT_CONFIG;
+  }
+}
 
 interface BasePreviewRow {
   rowId: string;
@@ -145,11 +190,63 @@ export function SmartBulkImportModal({
     ],
     [bi]
   );
-  // 1. Compact 3 Configuration Dropdowns
-  const [preset, setPreset] = React.useState<PresetType>("full");
-  const [delimiterType, setDelimiterType] = React.useState<DelimiterType>("pipe");
-  const [customDelimiter, setCustomDelimiter] = React.useState<string>("");
-  const [duplicateMode, setDuplicateMode] = React.useState<DuplicateMode>("skip");
+  // 1. Compact 3 Configuration Dropdowns (loaded from user's saved default)
+  const [savedDefaultConfig, setSavedDefaultConfig] = React.useState<BulkImportDefaultConfig>(() =>
+    loadSavedDefaultConfig()
+  );
+  const [preset, setPreset] = React.useState<PresetType>(() => savedDefaultConfig.preset);
+  const [delimiterType, setDelimiterType] = React.useState<DelimiterType>(
+    () => savedDefaultConfig.delimiterType
+  );
+  const [customDelimiter, setCustomDelimiter] = React.useState<string>(
+    () => savedDefaultConfig.customDelimiter
+  );
+  const [duplicateMode, setDuplicateMode] = React.useState<DuplicateMode>(
+    () => savedDefaultConfig.duplicateMode
+  );
+  const [defaultSavedFeedback, setDefaultSavedFeedback] = React.useState<boolean>(false);
+
+  // Sync saved defaults whenever the modal opens
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const loaded = loadSavedDefaultConfig();
+    setSavedDefaultConfig(loaded);
+    setPreset(loaded.preset);
+    setDelimiterType(loaded.delimiterType);
+    setCustomDelimiter(loaded.customDelimiter);
+    setDuplicateMode(loaded.duplicateMode);
+    setDefaultSavedFeedback(false);
+  }, [isOpen]);
+
+  const isCurrentMatchingDefault =
+    preset === savedDefaultConfig.preset &&
+    delimiterType === savedDefaultConfig.delimiterType &&
+    (delimiterType !== "custom" || customDelimiter === savedDefaultConfig.customDelimiter) &&
+    duplicateMode === savedDefaultConfig.duplicateMode;
+
+  const handleSaveAsDefault = () => {
+    const nextConfig: BulkImportDefaultConfig = {
+      preset,
+      delimiterType,
+      customDelimiter: delimiterType === "custom" ? customDelimiter : "",
+      duplicateMode,
+    };
+    try {
+      window.localStorage.setItem(BULK_IMPORT_DEFAULT_STORAGE_KEY, JSON.stringify(nextConfig));
+    } catch {
+      // Ignore storage quota errors
+    }
+    setSavedDefaultConfig(nextConfig);
+    setDefaultSavedFeedback(true);
+    setTimeout(() => setDefaultSavedFeedback(false), 2000);
+  };
+
+  const handleRestoreDefaultConfig = () => {
+    setPreset(savedDefaultConfig.preset);
+    setDelimiterType(savedDefaultConfig.delimiterType);
+    setCustomDelimiter(savedDefaultConfig.customDelimiter);
+    setDuplicateMode(savedDefaultConfig.duplicateMode);
+  };
 
   // Raw Input & Status Notice
   const [rawText, setRawText] = React.useState<string>("");
@@ -564,54 +661,100 @@ export function SmartBulkImportModal({
         {/* ========================================================================= */}
         {/* 2. COMPACT TOP CONFIGURATION: 3 SELECT DROPDOWNS IN 1 ROW */}
         {/* ========================================================================= */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800">
-          {/* Select 1: Column Preset */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-              {bi("Column Structure", "Cấu trúc thứ tự cột")}
-            </label>
-            <CustomDropdown
-              value={preset}
-              onChange={(val) => setPreset(val as PresetType)}
-              options={presetOptions}
-            />
-          </div>
-
-          {/* Select 2: Delimiter */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-              {bi("Delimiter", "Ký tự ngăn cách")}
-            </label>
-            <div className="flex gap-2">
+        <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* Select 1: Column Preset */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+                {bi("Column Structure", "Cấu trúc thứ tự cột")}
+              </label>
               <CustomDropdown
-                value={delimiterType}
-                onChange={(val) => setDelimiterType(val as DelimiterType)}
-                options={delimiterOptions}
-                className="flex-1"
+                value={preset}
+                onChange={(val) => setPreset(val as PresetType)}
+                options={presetOptions}
               />
+            </div>
 
-              {delimiterType === "custom" && (
-                <input
-                  type="text"
-                  value={customDelimiter}
-                  onChange={(e) => setCustomDelimiter(e.target.value)}
-                  placeholder={bi("Char...", "Ký tự...")}
-                  className="w-24 h-10 px-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono text-center focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-2xs"
+            {/* Select 2: Delimiter */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+                {bi("Delimiter", "Ký tự ngăn cách")}
+              </label>
+              <div className="flex gap-2">
+                <CustomDropdown
+                  value={delimiterType}
+                  onChange={(val) => setDelimiterType(val as DelimiterType)}
+                  options={delimiterOptions}
+                  className="flex-1"
                 />
-              )}
+
+                {delimiterType === "custom" && (
+                  <input
+                    type="text"
+                    value={customDelimiter}
+                    onChange={(e) => setCustomDelimiter(e.target.value)}
+                    placeholder={bi("Char...", "Ký tự...")}
+                    className="w-24 h-10 px-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono text-center focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-2xs"
+                  />
+                )}
+              </div>
+            </div>
+
+            {/* Select 3: Duplicate Handling */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+                {bi("Duplicate Handling", "Xử lý từ trùng lặp")}
+              </label>
+              <CustomDropdown
+                value={duplicateMode}
+                onChange={(val) => setDuplicateMode(val as DuplicateMode)}
+                options={duplicateOptions}
+              />
             </div>
           </div>
 
-          {/* Select 3: Duplicate Handling */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-              {bi("Duplicate Handling", "Xử lý từ trùng lặp")}
-            </label>
-            <CustomDropdown
-              value={duplicateMode}
-              onChange={(val) => setDuplicateMode(val as DuplicateMode)}
-              options={duplicateOptions}
-            />
+          {/* Default Config Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-200/70 dark:border-slate-800">
+            <div className="text-[11px] flex items-center gap-1.5">
+              {defaultSavedFeedback ? (
+                <span className="inline-flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400">
+                  <Check className="h-3.5 w-3.5" />
+                  {bi("Saved as your default import configuration!", "Đã lưu làm cấu hình import mặc định!")}
+                </span>
+              ) : isCurrentMatchingDefault ? (
+                <span className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400">
+                  <BookmarkCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                  {bi("Using your saved default configuration", "Đang dùng cấu hình mặc định")}
+                </span>
+              ) : (
+                <span className="text-amber-700 dark:text-amber-400 font-medium">
+                  {bi("Configuration modified from default", "Cấu hình đã thay đổi so với mặc định")}
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              {!isCurrentMatchingDefault && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleRestoreDefaultConfig}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    <span>{bi("Restore default", "Về mặc định")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveAsDefault}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-950 border border-emerald-200 dark:border-emerald-800 transition-colors cursor-pointer"
+                  >
+                    <BookmarkCheck className="h-3 w-3" />
+                    <span>{bi("Set as default", "Đặt làm mặc định")}</span>
+                  </button>
+                </>
+              )}
+            </div>
           </div>
         </div>
 
