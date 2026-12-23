@@ -332,7 +332,7 @@ export default function ShopPage() {
         </span>
       </div>
 
-      <div className="max-w-[1280px] w-full mx-auto px-margin py-space-xl flex flex-col gap-space-xl">
+      <div className="max-w-[1280px] w-full mx-auto px-4 sm:px-6 lg:px-margin py-space-xl flex flex-col gap-space-xl">
         {/* ========================================================================= */}
         {/* Top Sub-Header & Wallet Bar */}
         {/* ========================================================================= */}

@@ -363,11 +363,11 @@ function GrammarPageContent() {
         <>
           {/* WISE-INSPIRED HERO BLOCK (Electric Lime & Deep Forest) */}
           <section className="w-full bg-primary-container text-accent-forest py-space-xl relative overflow-hidden">
-            <div className="max-w-[1280px] mx-auto px-margin">
+            <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-margin">
               {/* Main Headline & Quick Stats Metric (Wise High-Velocity Typography) */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-end">
                 <div className="lg:col-span-8 space-y-space-sm">
-                  <h1 className="font-display-xl text-display-xl font-extrabold tracking-tight text-accent-forest leading-[1.05]">
+                  <h1 className="font-display-xl text-[32px] leading-[1.1] sm:text-display-lg lg:text-display-xl font-extrabold tracking-tight text-accent-forest break-words">
                     {bi("Standardized Grammar Library", "Thư viện Ngữ pháp Chuẩn hóa")}
                   </h1>
                   <p className="font-body-lg text-body-lg text-accent-forest/80 max-w-2xl">
@@ -408,19 +408,19 @@ function GrammarPageContent() {
           </section>
 
           {/* REFERENCE OVERVIEW & STYLISTIC BENCHMARK */}
-          <section className="max-w-[1280px] mx-auto px-margin pt-space-lg pb-space-sm w-full" />
+          <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-margin pt-space-lg pb-space-sm w-full" />
 
           {/* MAIN FILTER CONTROLS & CURRICULUM GRID */}
-          <section className="max-w-[1280px] mx-auto px-margin py-space-md w-full">
+          <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-margin py-space-md w-full">
             {/* Wise Segmented Pill-Toggle Filters */}
             <div className="flex items-center justify-between flex-wrap gap-space-sm pb-space-md">
               <div
-                className="flex flex-wrap items-center gap-2 p-1.5 bg-surface-subtle rounded-full max-w-full overflow-x-auto"
+                className="flex flex-nowrap items-center gap-1.5 sm:gap-2 p-1.5 bg-surface-subtle rounded-2xl sm:rounded-full max-w-full overflow-x-auto"
                 id="filter-container"
               >
                 <button
                   onClick={() => setSelectedCategory("all")}
-                  className={`filter-pill px-5 py-2.5 rounded-full font-label-lg text-label-lg transition-all cursor-pointer ${
+                  className={`filter-pill whitespace-nowrap shrink-0 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl sm:rounded-full font-label-lg text-xs sm:text-label-lg transition-all cursor-pointer ${
                     selectedCategory === "all"
                       ? "active-pill font-bold bg-accent-forest text-surface-card shadow-sm"
                       : "font-medium text-text-muted hover:text-accent-forest bg-transparent"
@@ -432,7 +432,7 @@ function GrammarPageContent() {
                 </button>
                 <button
                   onClick={() => setSelectedCategory("basic")}
-                  className={`filter-pill px-5 py-2.5 rounded-full font-label-lg text-label-lg transition-all cursor-pointer ${
+                  className={`filter-pill whitespace-nowrap shrink-0 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl sm:rounded-full font-label-lg text-xs sm:text-label-lg transition-all cursor-pointer ${
                     selectedCategory === "basic"
                       ? "active-pill font-bold bg-accent-forest text-surface-card shadow-sm"
                       : "font-medium text-text-muted hover:text-accent-forest bg-transparent"
@@ -444,7 +444,7 @@ function GrammarPageContent() {
                 </button>
                 <button
                   onClick={() => setSelectedCategory("destination")}
-                  className={`filter-pill px-5 py-2.5 rounded-full font-label-lg text-label-lg transition-all cursor-pointer ${
+                  className={`filter-pill whitespace-nowrap shrink-0 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl sm:rounded-full font-label-lg text-xs sm:text-label-lg transition-all cursor-pointer ${
                     selectedCategory === "destination"
                       ? "active-pill font-bold bg-accent-forest text-surface-card shadow-sm"
                       : "font-medium text-text-muted hover:text-accent-forest bg-transparent"
@@ -456,7 +456,7 @@ function GrammarPageContent() {
                 </button>
                 <button
                   onClick={() => setSelectedCategory("test-prep")}
-                  className={`filter-pill px-5 py-2.5 rounded-full font-label-lg text-label-lg transition-all cursor-pointer ${
+                  className={`filter-pill whitespace-nowrap shrink-0 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl sm:rounded-full font-label-lg text-xs sm:text-label-lg transition-all cursor-pointer ${
                     selectedCategory === "test-prep"
                       ? "active-pill font-bold bg-accent-forest text-surface-card shadow-sm"
                       : "font-medium text-text-muted hover:text-accent-forest bg-transparent"
@@ -610,7 +610,7 @@ function GrammarPageContent() {
           </section>
 
           {/* WISE-STYLE HOW IT WORKS / COMPARISON BANNER */}
-          <section className="max-w-[1280px] mx-auto px-margin py-space-xl w-full">
+          <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-margin py-space-xl w-full">
             <div className="bg-surface-card rounded-2xl p-space-xl shadow-sm">
               <div className="text-center max-w-2xl mx-auto mb-space-lg">
                 <span className="font-label-sm text-label-sm text-primary font-bold tracking-widest uppercase">
@@ -691,7 +691,7 @@ function GrammarPageContent() {
           </section>
 
           {/* BOTTOM CONVERSION CTA BANNER (Wise Big Pill Action) */}
-          <section className="max-w-[1280px] mx-auto px-margin pb-space-xl w-full">
+          <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-margin pb-space-xl w-full">
             <div className="bg-accent-forest rounded-3xl p-space-xl text-on-primary relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-space-lg">
               <div className="relative z-10 max-w-xl space-y-space-sm">
                 <h2 className="font-headline-lg text-headline-lg font-bold text-on-primary">
@@ -727,7 +727,7 @@ function GrammarPageContent() {
       {/* 2. UNIT SELECTION VIEW (When a book is selected) */}
       {/* ========================================================================= */}
       {activeBook && !activeUnitId && (
-        <div className="w-full max-w-[1280px] mx-auto px-margin py-8 md:py-12 space-y-8 animate-in fade-in-0 duration-200">
+        <div className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-margin py-8 md:py-12 space-y-8 animate-in fade-in-0 duration-200">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-hairline-border">
             <div className="space-y-2">
               <button
@@ -737,7 +737,7 @@ function GrammarPageContent() {
                 <span className="material-symbols-outlined text-[18px]">arrow_back</span>
                 <span>{bi("Back to Curriculum Library", "Quay lại Thư viện giáo trình")}</span>
               </button>
-              <h1 className="font-display-lg text-display-lg font-extrabold text-accent-forest tracking-tight">
+              <h1 className="font-display-lg text-headline-lg sm:text-display-lg font-extrabold text-accent-forest tracking-tight">
                 {activeBook.title}
               </h1>
               <p className="font-body-md text-body-md text-text-muted max-w-2xl">
@@ -794,7 +794,7 @@ function GrammarPageContent() {
       {/* 3. UNIT STUDY WORKSPACE (When a unit is selected) */}
       {/* ========================================================================= */}
       {activeUnitId && (
-        <div className="w-full max-w-[1280px] mx-auto px-margin py-8 space-y-6 animate-in fade-in-0 duration-200">
+        <div className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-margin py-8 space-y-6 animate-in fade-in-0 duration-200">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-hairline-border">
             <div>
               <button

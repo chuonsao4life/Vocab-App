@@ -424,6 +424,7 @@ export default function ReadingLabPage() {
               className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-surface-card hover:bg-surface-subtle text-on-surface-variant hover:text-accent-forest font-label-lg text-label-lg font-semibold shadow-sm transition-all cursor-pointer"
             >
               <span className="material-symbols-outlined text-[18px]">shuffle</span>
+              <span className="sm:hidden">{bi("Switch", "Đổi bài")}</span>
               <span className="hidden sm:inline">{bi("Switch Article", "Đổi bài báo khác")}</span>
             </button>
 
@@ -476,11 +477,11 @@ export default function ReadingLabPage() {
 
           {/* Article Metric Strip */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-space-sm pt-space-xs">
-            <div className="bg-surface-canvas rounded-xl p-3 flex items-center gap-3">
+            <div className="bg-surface-canvas rounded-xl p-3 flex items-center gap-3 min-w-0">
               <div className="w-9 h-9 rounded-lg bg-surface-card flex items-center justify-center text-primary shadow-sm shrink-0">
                 <span className="material-symbols-outlined text-[20px]">menu_book</span>
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="font-label-sm text-label-sm text-text-muted">{bi("Total Words", "Tổng số từ")}</div>
                 <div className="font-headline-sm text-headline-sm text-accent-forest font-bold">
                   {article.lexicalStats.totalWords}{" "}
@@ -491,28 +492,28 @@ export default function ReadingLabPage() {
               </div>
             </div>
 
-            <div className="bg-surface-canvas rounded-xl p-3 flex items-center gap-3">
+            <div className="bg-surface-canvas rounded-xl p-3 flex items-center gap-3 min-w-0">
               <div className="w-9 h-9 rounded-lg bg-primary-container text-accent-forest flex items-center justify-center shadow-sm shrink-0 font-bold">
                 <span className="material-symbols-outlined text-[20px]">analytics</span>
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="font-label-sm text-label-sm text-text-muted">{bi("Academic Vocab", "Từ học thuật")}</div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1">
                   <span className="font-headline-sm text-headline-sm text-accent-forest font-bold">
                     {article.lexicalStats.academicPercentage}%
                   </span>
-                  <span className="px-1.5 py-0.2 rounded bg-primary-container font-label-sm text-[10px] text-accent-forest font-bold">
+                  <span className="px-1.5 py-0.5 rounded bg-primary-container font-label-sm text-[10px] text-accent-forest font-bold whitespace-nowrap">
                     C1/C2
                   </span>
                 </div>
               </div>
             </div>
 
-            <div className="bg-surface-canvas rounded-xl p-3 flex items-center gap-3">
+            <div className="bg-surface-canvas rounded-xl p-3 flex items-center gap-3 min-w-0">
               <div className="w-9 h-9 rounded-lg bg-surface-card flex items-center justify-center text-secondary shadow-sm shrink-0">
                 <span className="material-symbols-outlined text-[20px]">schedule</span>
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="font-label-sm text-label-sm text-text-muted">{bi("Reading Time", "Thời gian đọc")}</div>
                 <div className="font-headline-sm text-headline-sm text-accent-forest font-bold">
                   {article.lexicalStats.readingTimeMinutes}{" "}
@@ -523,11 +524,11 @@ export default function ReadingLabPage() {
               </div>
             </div>
 
-            <div className="bg-surface-canvas rounded-xl p-3 flex items-center gap-3">
+            <div className="bg-surface-canvas rounded-xl p-3 flex items-center gap-3 min-w-0">
               <div className="w-9 h-9 rounded-lg bg-surface-card flex items-center justify-center text-tertiary shadow-sm shrink-0">
                 <span className="material-symbols-outlined text-[20px]">school</span>
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="font-label-sm text-label-sm text-text-muted">{bi("IELTS Level", "Cấp độ IELTS")}</div>
                 <div className="font-headline-sm text-headline-sm text-accent-forest font-bold">
                   {article.ieltsBand}
@@ -998,12 +999,12 @@ export default function ReadingLabPage() {
             {/* IELTS Reading Comprehension Quiz Card */}
             <div className="bg-surface-card rounded-2xl p-space-md sm:p-space-lg shadow-sm space-y-space-md">
               {/* Quiz Header */}
-              <div className="flex items-center justify-between pb-space-sm border-b border-surface-subtle">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-accent-forest flex items-center justify-center text-primary-container shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-space-sm border-b border-surface-subtle">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 shrink-0 rounded-xl bg-accent-forest flex items-center justify-center text-primary-container shadow-sm">
                     <span className="material-symbols-outlined text-[20px]">help</span>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <h3 className="font-headline-sm text-headline-sm text-accent-forest font-bold leading-tight">
                       {bi("IELTS Comprehension Quiz", "Câu hỏi đọc hiểu IELTS")}
                     </h3>
@@ -1012,11 +1013,11 @@ export default function ReadingLabPage() {
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="px-2.5 py-1 rounded-full bg-primary-container text-accent-forest font-label-sm text-label-sm font-extrabold">
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                  <span className="px-2.5 py-1 rounded-full bg-primary-container text-accent-forest font-label-sm text-label-sm font-extrabold whitespace-nowrap">
                     {bi("2 questions", "2 câu")}
                   </span>
-                  <span className="px-2.5 py-1 rounded-full bg-surface-subtle text-accent-forest font-label-sm text-label-sm font-bold flex items-center gap-1">
+                  <span className="px-2.5 py-1 rounded-full bg-surface-subtle text-accent-forest font-label-sm text-label-sm font-bold flex items-center gap-1 whitespace-nowrap">
                     <span className="material-symbols-outlined text-secondary text-[16px]">monetization_on</span>
                     {bi("+15 Coins", "+15 Xu")}
                   </span>
@@ -1291,13 +1292,13 @@ export default function ReadingLabPage() {
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="font-label-sm text-label-sm text-text-muted flex items-center gap-1">
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+            <span className="font-label-sm text-label-sm text-text-muted flex items-center gap-1 whitespace-nowrap">
               <span className="material-symbols-outlined text-[15px] text-tertiary">lock</span>
               {bi("Content Copyright & IELTS Lab", "Bản quyền nội dung & IELTS Lab")}
             </span>
-            <span className="text-surface-subtle">•</span>
-            <span className="font-label-sm text-label-sm font-semibold text-accent-forest">
+            <span className="hidden sm:inline text-surface-subtle">•</span>
+            <span className="font-label-sm text-label-sm font-semibold text-accent-forest whitespace-nowrap">
               {bi("Article ID:", "Mã bài:")} {article.code}
             </span>
           </div>

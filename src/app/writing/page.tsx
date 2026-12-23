@@ -423,17 +423,17 @@ export default function WritingStudioPage() {
         {/* ========================================================================= */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md">
           <div className="flex flex-col gap-1.5">
-            <div className="flex flex-wrap items-center gap-space-xs">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-container text-accent-forest font-label-sm text-label-sm uppercase tracking-wider">
                 <span className="material-symbols-outlined text-[14px]">auto_awesome</span> IELTS Writing Lab
               </span>
-              <span className="text-text-muted text-[13px] font-label-md">•</span>
+              <span className="hidden sm:inline text-text-muted text-[13px] font-label-md">•</span>
               <span className="px-2 py-0.5 rounded-full bg-accent-forest text-primary-container font-label-sm text-label-sm">
                 {currentPrompt.taskType === "task_1"
                   ? bi("Task 1 (Min 150 words)", "Task 1 (Tối thiểu 150 từ)")
                   : bi("Task 2 (Min 250 words)", "Task 2 (Tối thiểu 250 từ)")}
               </span>
-              <span className="text-text-muted text-[13px] font-label-md">•</span>
+              <span className="hidden sm:inline text-text-muted text-[13px] font-label-md">•</span>
               <span className="flex items-center gap-1 text-primary font-label-sm text-label-sm">
                 <span className="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse"></span>{" "}
                 {bi("AI Grader v4.2 Ready", "Sẵn sàng chấm AI v4.2")}
@@ -457,7 +457,7 @@ export default function WritingStudioPage() {
               <button
                 type="button"
                 onClick={() => setTaskFilter("all")}
-                className={`px-3 py-1.5 rounded-full font-label-md text-label-md transition-colors cursor-pointer ${
+                className={`whitespace-nowrap px-2.5 sm:px-3 py-1.5 rounded-full font-label-md text-xs sm:text-label-md transition-colors cursor-pointer ${
                   taskFilter === "all"
                     ? "bg-accent-forest text-primary-container shadow-sm font-bold"
                     : "text-text-muted hover:text-accent-forest"
@@ -472,7 +472,7 @@ export default function WritingStudioPage() {
                   const p1 = prompts.find((p) => p.taskType === "task_1");
                   if (p1) setSelectedPromptId(p1.id);
                 }}
-                className={`px-3 py-1.5 rounded-full font-label-md text-label-md transition-colors cursor-pointer ${
+                className={`whitespace-nowrap px-2.5 sm:px-3 py-1.5 rounded-full font-label-md text-xs sm:text-label-md transition-colors cursor-pointer ${
                   taskFilter === "task_1"
                     ? "bg-accent-forest text-primary-container shadow-sm font-bold"
                     : "text-text-muted hover:text-accent-forest"
@@ -487,13 +487,13 @@ export default function WritingStudioPage() {
                   const p2 = prompts.find((p) => p.taskType === "task_2");
                   if (p2) setSelectedPromptId(p2.id);
                 }}
-                className={`px-3 py-1.5 rounded-full font-label-md text-label-md transition-colors cursor-pointer ${
+                className={`whitespace-nowrap px-2.5 sm:px-3 py-1.5 rounded-full font-label-md text-xs sm:text-label-md transition-colors cursor-pointer ${
                   taskFilter === "task_2"
                     ? "bg-accent-forest text-primary-container shadow-sm font-bold"
                     : "text-text-muted hover:text-accent-forest"
                 }`}
               >
-                {bi("Task 2 (250 words)", "Task 2 (250 từ)")}
+                Task 2<span className="hidden sm:inline">{bi(" (250 words)", " (250 từ)")}</span>
               </button>
             </div>
 

@@ -826,8 +826,8 @@ function GamesHubContent() {
           {/* Section Sub-Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full bg-primary-container/80 text-accent-forest font-label-sm text-label-sm font-bold">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2.5 py-0.5 rounded-full bg-primary-container/80 text-accent-forest font-label-sm text-label-sm font-bold whitespace-nowrap shrink-0">
                   {bi("Ready to Review", "Sẵn sàng ôn tập")}
                 </span>
                 <span className="font-label-sm text-label-sm text-text-muted">
@@ -1265,7 +1265,7 @@ function GamesHubContent() {
       {isSelectingMode && (
         <section className="bg-surface-card rounded-3xl p-5 md:p-6 shadow-xs border border-hairline-border flex flex-col md:flex-row items-center justify-between gap-5">
           {/* Tip Box */}
-          <div className="flex items-center gap-3.5 w-full md:w-auto">
+          <div className="hidden md:flex items-center gap-3.5 w-full md:w-auto">
             <div className="w-11 h-11 rounded-2xl bg-surface-subtle flex items-center justify-center text-accent-forest shrink-0">
               <span className="material-symbols-outlined text-[24px]">keyboard_alt</span>
             </div>
@@ -1284,7 +1284,7 @@ function GamesHubContent() {
           </div>
 
           {/* Daily Progress Widget */}
-          <div className="flex items-center gap-4 w-full md:w-auto justify-between md:justify-end shrink-0 pt-3 md:pt-0 border-t md:border-t-0 border-surface-subtle">
+          <div className="flex items-center gap-4 w-full md:w-auto justify-between md:justify-end shrink-0">
             <div className="text-left md:text-right space-y-0.5">
               <div className="font-label-sm text-label-sm text-text-muted">
                 {bi("Today's Review Goal", "Mục tiêu ôn tập hôm nay")}

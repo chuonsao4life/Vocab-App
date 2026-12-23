@@ -69,7 +69,7 @@ export default function RootLayout({
       <body className="bg-surface-canvas font-body-md text-on-surface min-h-full flex flex-col antialiased selection:bg-primary-container selection:text-accent-forest">
         <AuthProvider>
           <Header />
-          <main className="w-full flex-1 pt-20 bg-surface-canvas">
+          <main className="w-full flex-1 pt-16 md:pt-20 bg-surface-canvas">
             {children}
           </main>
           <Footer />

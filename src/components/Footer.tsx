@@ -9,7 +9,7 @@ export function Footer() {
 
   return (
     <footer className="w-full bg-accent-forest text-on-primary py-space-xl mt-auto">
-      <div className="max-w-[1280px] mx-auto px-margin">
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-margin">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-space-lg pb-space-lg">
           <div className="flex items-center gap-space-xs">
             <div className="w-8 h-8 rounded-full bg-primary-container flex items-center justify-center text-accent-forest">

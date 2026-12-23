@@ -232,7 +232,7 @@ export default function HomePage() {
       {/* SECTION 1: HERO IMPACT (WISE-STYLE ULTRA BOLD HERO) */}
       {/* ========================================================================= */}
       <section className="w-full bg-primary-container text-accent-forest relative overflow-hidden py-14 lg:py-20">
-        <div className="max-w-[1280px] mx-auto px-margin">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-margin">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter items-center">
             {/* Left Hero Column */}
             <div className="lg:col-span-7 flex flex-col gap-6">
@@ -419,36 +419,36 @@ export default function HomePage() {
                 </div>
 
                 {/* Layer 1: Top Active Front Card */}
-                <div className="relative bg-surface-card rounded-2xl p-6 sm:p-7 shadow-[0_20px_40px_-15px_rgba(22,51,0,0.18)] border border-hairline-border text-on-surface z-10 transition-all duration-200">
+                <div className="relative bg-surface-card rounded-2xl p-4 sm:p-7 shadow-[0_20px_40px_-15px_rgba(22,51,0,0.18)] border border-hairline-border text-on-surface z-10 transition-all duration-200">
                   {/* Card Header */}
-                  <div className="flex items-center justify-between pb-3.5 border-b border-surface-subtle">
-                    <div className="flex items-center gap-2">
-                      <span className="w-3 h-3 rounded-full bg-accent-electric animate-pulse" />
-                      <span className="font-label-md text-label-md uppercase tracking-wider text-text-muted font-bold">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-surface-subtle">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="w-3 h-3 rounded-full bg-accent-electric animate-pulse shrink-0" />
+                      <span className="font-label-md text-label-md uppercase tracking-wider text-text-muted font-bold truncate">
                         {bi("SRS Focus Card", "Thẻ trọng tâm SRS")}
                       </span>
-                      <span className="px-2 py-0.5 rounded-full bg-primary-container/70 text-accent-forest font-label-sm text-[11px] font-extrabold">
+                      <span className="px-2 py-0.5 rounded-full bg-primary-container/70 text-accent-forest font-label-sm text-[11px] font-extrabold whitespace-nowrap shrink-0">
                         {bi(
                           `Card ${(activeCardIndex % dueCards.length) + 1} / ${dueCards.length}`,
                           `Thẻ ${(activeCardIndex % dueCards.length) + 1} / ${dueCards.length}`
                         )}
                       </span>
                     </div>
-                    <span className="px-3 py-1 rounded-full bg-surface-subtle text-accent-forest font-label-md text-label-md font-bold">
+                    <span className="px-3 py-1 rounded-full bg-surface-subtle text-accent-forest font-label-md text-label-md font-bold whitespace-nowrap shrink-0">
                       {currentActiveCard?.cefrLevel ? `${currentActiveCard.cefrLevel} • Academic` : "C1 • Academic"}
                     </span>
                   </div>
 
                   {/* Target Word Block */}
                   <div className="py-5 flex flex-col gap-1.5">
-                    <div className="flex items-center justify-between">
-                      <h3 className="font-display-lg text-display-lg text-accent-forest tracking-tight">
+                    <div className="flex items-center justify-between gap-3">
+                      <h3 className="font-display-lg text-[28px] leading-tight sm:text-display-lg text-accent-forest tracking-tight break-words min-w-0">
                         {currentActiveCard?.word || "ubiquitous"}
                       </h3>
                       <button
                         aria-label={bi("Pronounce", "Phát âm")}
                         onClick={() => handlePronounce(currentActiveCard?.word || "ubiquitous")}
-                        className={`w-11 h-11 rounded-full bg-surface-subtle hover:bg-primary-container text-accent-forest flex items-center justify-center transition-colors active:scale-95 shadow-sm cursor-pointer ${
+                        className={`w-11 h-11 rounded-full shrink-0 bg-surface-subtle hover:bg-primary-container text-accent-forest flex items-center justify-center transition-colors active:scale-95 shadow-sm cursor-pointer ${
                           isPlayingAudio ? "scale-105 bg-primary-container" : ""
                         }`}
                         type="button"
@@ -481,7 +481,7 @@ export default function HomePage() {
 
                   {/* Spaced Repetition Practice Bar */}
                   <div className="mt-5 flex flex-col gap-2">
-                    <div className="flex items-center justify-between text-label-sm font-label-sm text-text-muted">
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-label-sm font-label-sm text-text-muted">
                       <span className="font-medium">
                         {bi("Memory level:", "Cấp độ trí nhớ:")}{" "}
                         <strong className="text-accent-forest font-bold">
@@ -513,24 +513,24 @@ export default function HomePage() {
                   </div>
 
                   {/* Fast Interaction Controls */}
-                  <div className="grid grid-cols-3 gap-2 mt-5">
+                  <div className="grid grid-cols-3 gap-1.5 sm:gap-2 mt-5">
                     <button
                       onClick={() => handleRateCard("forget")}
-                      className="py-2.5 px-2 rounded-full bg-error-container hover:bg-error/20 text-on-error-container font-label-md text-label-md font-bold transition-all active:scale-[0.98] text-center cursor-pointer"
+                      className="py-2.5 px-1.5 sm:px-2 rounded-full bg-error-container hover:bg-error/20 text-on-error-container font-label-md text-[11px] sm:text-label-md font-bold whitespace-nowrap transition-all active:scale-[0.98] text-center cursor-pointer"
                       type="button"
                     >
                       {bi("Forgot (1d)", "Quên (1 ngày)")}
                     </button>
                     <button
                       onClick={() => handleRateCard("medium")}
-                      className="py-2.5 px-2 rounded-full bg-surface-subtle hover:bg-surface-variant text-on-surface font-label-md text-label-md font-bold transition-all active:scale-[0.98] text-center cursor-pointer"
+                      className="py-2.5 px-1.5 sm:px-2 rounded-full bg-surface-subtle hover:bg-surface-variant text-on-surface font-label-md text-[11px] sm:text-label-md font-bold whitespace-nowrap transition-all active:scale-[0.98] text-center cursor-pointer"
                       type="button"
                     >
                       {bi("Good (3d)", "Nhớ vừa (3 ngày)")}
                     </button>
                     <button
                       onClick={() => handleRateCard("master")}
-                      className="py-2.5 px-2 rounded-full bg-primary-container hover:bg-accent-electric text-accent-forest font-label-md text-label-md font-bold transition-all active:scale-[0.98] text-center shadow-sm cursor-pointer"
+                      className="py-2.5 px-1.5 sm:px-2 rounded-full bg-primary-container hover:bg-accent-electric text-accent-forest font-label-md text-[11px] sm:text-label-md font-bold whitespace-nowrap transition-all active:scale-[0.98] text-center shadow-sm cursor-pointer"
                       type="button"
                     >
                       {bi("Mastered (7d)", "Thuộc lầu (7 ngày)")}
@@ -560,7 +560,7 @@ export default function HomePage() {
       {/* ========================================================================= */}
       {!isGuest && (
       <section className="w-full py-12 bg-surface-canvas">
-        <div className="max-w-[1280px] mx-auto px-margin">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-margin">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
             {/* Streak Card */}
             <div className="md:col-span-4 bg-surface-card rounded-2xl p-6 shadow-sm flex flex-col justify-between">
@@ -677,7 +677,7 @@ export default function HomePage() {
                   </div>
 
                   {/* Clear 4-level scale legend */}
-                  <div className="flex items-center gap-3 self-start lg:self-auto bg-surface-subtle/70 px-3.5 py-1.5 rounded-full border border-hairline-border text-[11px] font-medium text-text-muted">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 self-start lg:self-auto bg-surface-subtle/70 px-3 py-1.5 rounded-2xl sm:rounded-full border border-hairline-border text-[11px] font-medium text-text-muted">
                     <div className="flex items-center gap-1.5">
                       <div className="w-3 h-3 rounded-sm bg-surface-subtle border border-outline-variant/40" />
                       <span>{bi("0", "0 từ")}</span>
@@ -699,9 +699,9 @@ export default function HomePage() {
 
                 {/* Calendar Matrix */}
                 <div className="overflow-x-auto pb-1">
-                  <div className="min-w-[560px] bg-surface-canvas/90 p-4 rounded-xl border border-hairline-border flex flex-col gap-2.5">
+                  <div className="w-full bg-surface-canvas/90 p-2.5 sm:p-4 rounded-xl border border-hairline-border flex flex-col gap-1.5 sm:gap-2.5">
                     {/* Weekday Column Headers */}
-                    <div className="grid grid-cols-7 gap-2 text-center text-label-sm font-bold text-text-muted uppercase tracking-wider pb-1 border-b border-hairline-border/60">
+                    <div className="grid grid-cols-7 gap-1 sm:gap-2 text-center text-[10px] sm:text-label-sm font-bold text-text-muted uppercase tracking-normal sm:tracking-wider pb-1 border-b border-hairline-border/60">
                       {[
                         bi("Mon", "T2"),
                         bi("Tue", "T3"),
@@ -721,11 +721,11 @@ export default function HomePage() {
                     </div>
 
                     {/* Dynamic Calendar Days Grid (Current Month) */}
-                    <div className="grid grid-cols-7 gap-2">
+                    <div className="grid grid-cols-7 gap-1 sm:gap-2">
                       {Array.from({ length: stats.leadingOffset }).map((_, idx) => (
                         <div
                           key={`lead-${idx}`}
-                          className="h-11 rounded-lg bg-transparent border border-dashed border-hairline-border/50 opacity-25 select-none"
+                          className="h-10 sm:h-11 rounded-md sm:rounded-lg bg-transparent border border-dashed border-hairline-border/50 opacity-25 select-none"
                         />
                       ))}
 
@@ -768,23 +768,23 @@ export default function HomePage() {
                           return (
                             <div
                               key={day.dateStr}
-                              className={`h-11 rounded-lg ${bgClass} p-1.5 flex flex-col justify-between cursor-pointer relative ring-2 ring-primary ring-offset-2 ring-offset-surface-canvas shadow-md transform scale-[1.03] z-10`}
+                              className={`h-10 sm:h-11 rounded-md sm:rounded-lg ${bgClass} p-1 sm:p-1.5 flex flex-col justify-between cursor-pointer relative ring-2 ring-primary ring-offset-1 sm:ring-offset-2 ring-offset-surface-canvas shadow-md transform scale-[1.03] z-10`}
                               title={bi(
                                 `Today (${day.dateStr}): ${day.words} words`,
                                 `Hôm nay (${day.dateStr}): ${day.words} từ`
                               )}
                             >
                               <div className="flex items-center justify-between">
-                                <span className={`text-[10px] font-extrabold ${todayLabelClass}`}>
+                                <span className={`text-[9px] sm:text-[10px] font-extrabold ${todayLabelClass}`}>
                                   {day.dayOfMonth}
                                 </span>
                                 <span className="w-1.5 h-1.5 rounded-full bg-primary animate-ping" />
                               </div>
-                              <div className="flex items-baseline justify-between">
-                                <span className={`text-[9px] font-bold uppercase tracking-tight ${todayLabelClass}`}>
+                              <div className="flex items-baseline justify-end sm:justify-between">
+                                <span className={`hidden sm:inline text-[9px] font-bold uppercase tracking-tight ${todayLabelClass}`}>
                                   {bi("Now", "Nay")}
                                 </span>
-                                <span className={`text-[11px] text-right tabular-nums ${todayCountClass}`}>
+                                <span className={`text-[10px] sm:text-[11px] text-right tabular-nums ${todayCountClass}`}>
                                   {day.words > 0 ? day.words : "0"}
                                 </span>
                               </div>
@@ -795,15 +795,15 @@ export default function HomePage() {
                         return (
                           <div
                             key={day.dateStr}
-                            className={`h-11 rounded-lg ${bgClass} hover:scale-105 transition-all p-1.5 flex flex-col justify-between cursor-pointer`}
+                            className={`h-10 sm:h-11 rounded-md sm:rounded-lg ${bgClass} hover:scale-105 transition-all p-1 sm:p-1.5 flex flex-col justify-between cursor-pointer`}
                             title={
                               day.isFuture
                                 ? `${day.dateStr}`
                                 : `${day.dateStr}: ${day.words} ${bi("words", "từ")}`
                             }
                           >
-                            <span className={`text-[10px] ${dayNumClass}`}>{day.dayOfMonth}</span>
-                            <span className={`text-[11px] text-right tabular-nums ${countClass}`}>
+                            <span className={`text-[9px] sm:text-[10px] ${dayNumClass}`}>{day.dayOfMonth}</span>
+                            <span className={`text-[10px] sm:text-[11px] text-right tabular-nums ${countClass}`}>
                               {day.isFuture ? "--" : day.words > 0 ? day.words : "-"}
                             </span>
                           </div>
@@ -813,7 +813,7 @@ export default function HomePage() {
                       {Array.from({ length: stats.trailingEmptySlots }).map((_, idx) => (
                         <div
                           key={`trail-${idx}`}
-                          className="h-11 rounded-lg bg-transparent border border-dashed border-hairline-border/50 opacity-25 select-none"
+                          className="h-10 sm:h-11 rounded-md sm:rounded-lg bg-transparent border border-dashed border-hairline-border/50 opacity-25 select-none"
                         />
                       ))}
                     </div>
@@ -890,7 +890,7 @@ export default function HomePage() {
       {/* SECTION 4: 6 CHẾ ĐỘ LUYỆN PHẢN XẠ (WISE CARDS STYLE) */}
       {/* ========================================================================= */}
       <section className="w-full py-16 bg-surface-canvas" id="quick-modes">
-        <div className="max-w-[1280px] mx-auto px-margin">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-margin">
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4">
             <div>
               <span className="font-label-md text-label-md uppercase tracking-wider text-text-muted">
@@ -1127,7 +1127,7 @@ export default function HomePage() {
       {/* SECTION 5: STANDARDIZED LEARNING ROADMAPS */}
       {/* ========================================================================= */}
       <section className="w-full py-16 bg-surface-card">
-        <div className="max-w-[1280px] mx-auto px-margin">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-margin">
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4">
             <div>
               <span className="font-label-md text-label-md uppercase tracking-wider text-text-muted">
@@ -1149,17 +1149,17 @@ export default function HomePage() {
           {/* Course Rows */}
           <div className="flex flex-col gap-4">
             {/* Row 1: IELTS Academic */}
-            <div className="bg-surface-canvas rounded-2xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6 hover:bg-surface-container-low transition-colors">
-              <div className="flex items-center gap-4 min-w-[280px]">
-                <div className="w-14 h-14 rounded-2xl bg-accent-forest text-primary-container flex items-center justify-center font-bold font-headline-sm text-headline-sm">
+            <div className="bg-surface-canvas rounded-2xl p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6 hover:bg-surface-container-low transition-colors">
+              <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0 lg:min-w-[280px]">
+                <div className="w-14 h-14 shrink-0 rounded-2xl bg-accent-forest text-primary-container flex items-center justify-center font-bold font-headline-sm text-headline-sm">
                   IELTS
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <h4 className="font-headline-sm text-headline-sm font-bold text-accent-forest">
                       IELTS Academic 2000
                     </h4>
-                    <span className="px-2 py-0.5 rounded-full bg-primary-container text-accent-forest font-label-sm text-label-sm font-bold">
+                    <span className="px-2 py-0.5 rounded-full bg-primary-container text-accent-forest font-label-sm text-label-sm font-bold whitespace-nowrap">
                       {bi("Target 7.5+", "Mục tiêu 7.5+")}
                     </span>
                   </div>
@@ -1224,17 +1224,17 @@ export default function HomePage() {
             </div>
 
             {/* Row 2: THPT Quốc Gia */}
-            <div className="bg-surface-canvas rounded-2xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6 hover:bg-surface-container-low transition-colors">
-              <div className="flex items-center gap-4 min-w-[280px]">
-                <div className="w-14 h-14 rounded-2xl bg-primary text-on-primary flex items-center justify-center font-bold font-headline-sm text-headline-sm">
+            <div className="bg-surface-canvas rounded-2xl p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6 hover:bg-surface-container-low transition-colors">
+              <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0 lg:min-w-[280px]">
+                <div className="w-14 h-14 shrink-0 rounded-2xl bg-primary text-on-primary flex items-center justify-center font-bold font-headline-sm text-headline-sm">
                   {bi("EXAM", "THPT")}
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <h4 className="font-headline-sm text-headline-sm font-bold text-accent-forest">
                       {bi("National High School Exam 2026", "THPT Quốc Gia 2026")}
                     </h4>
-                    <span className="px-2 py-0.5 rounded-full bg-surface-subtle text-accent-forest font-label-sm text-label-sm font-bold">
+                    <span className="px-2 py-0.5 rounded-full bg-surface-subtle text-accent-forest font-label-sm text-label-sm font-bold whitespace-nowrap">
                       {bi("Target 9.0+", "Mục tiêu 9.0+")}
                     </span>
                   </div>
@@ -1299,17 +1299,17 @@ export default function HomePage() {
             </div>
 
             {/* Row 3: TOEIC 990 Economy */}
-            <div className="bg-surface-canvas rounded-2xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6 hover:bg-surface-container-low transition-colors">
-              <div className="flex items-center gap-4 min-w-[280px]">
-                <div className="w-14 h-14 rounded-2xl bg-secondary text-on-secondary flex items-center justify-center font-bold font-headline-sm text-headline-sm">
+            <div className="bg-surface-canvas rounded-2xl p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6 hover:bg-surface-container-low transition-colors">
+              <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0 lg:min-w-[280px]">
+                <div className="w-14 h-14 shrink-0 rounded-2xl bg-secondary text-on-secondary flex items-center justify-center font-bold font-headline-sm text-headline-sm">
                   TOEIC
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <h4 className="font-headline-sm text-headline-sm font-bold text-accent-forest">
                       TOEIC 990 Economy
                     </h4>
-                    <span className="px-2 py-0.5 rounded-full bg-surface-subtle text-accent-forest font-label-sm text-label-sm font-bold">
+                    <span className="px-2 py-0.5 rounded-full bg-surface-subtle text-accent-forest font-label-sm text-label-sm font-bold whitespace-nowrap">
                       {bi("Target 850+", "Mục tiêu 850+")}
                     </span>
                   </div>
@@ -1380,7 +1380,7 @@ export default function HomePage() {
       {/* SECTION 7: CALL TO ACTION BANNER (FULL-BLEED WISE ACCENT) */}
       {/* ========================================================================= */}
       <section className="w-full bg-accent-forest text-on-primary py-16">
-        <div className="max-w-[1280px] mx-auto px-margin text-center flex flex-col items-center gap-6">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-margin text-center flex flex-col items-center gap-6">
           <div className="w-16 h-16 rounded-full bg-primary-container text-accent-forest flex items-center justify-center">
             <span className="material-symbols-outlined text-[36px]">bolt</span>
           </div>

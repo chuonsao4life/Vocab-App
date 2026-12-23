@@ -500,8 +500,8 @@ function DecksPageContent() {
   return (
     <div className="flex flex-col w-full">
       {/* Top Wise-Style Notice Bar */}
-      <div className="w-full bg-accent-forest text-on-primary py-2.5 px-margin">
-        <div className="max-w-[1280px] mx-auto flex items-center justify-between text-label-md font-label-md">
+      <div className="w-full bg-accent-forest text-on-primary py-2.5 px-4 sm:px-6 lg:px-margin">
+        <div className="max-w-[1280px] mx-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs sm:text-label-md font-label-md">
           <div className="flex items-center gap-2">
             <span className="flex h-2 w-2 rounded-full bg-accent-electric animate-pulse" />
             <span className="text-surface-variant font-medium">
@@ -511,7 +511,7 @@ function DecksPageContent() {
               )}
             </span>
           </div>
-          <div className="hidden md:flex items-center gap-4 text-surface-variant/90">
+          <div className="flex items-center gap-2 sm:gap-4 text-surface-variant/90">
             {syncStatus === "syncing" ? (
               <span className="flex items-center gap-1.5 text-primary-container">
                 <span className="material-symbols-outlined text-[15px] animate-spin">sync</span>
@@ -824,14 +824,14 @@ function DecksPageContent() {
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={() => {
                     setFolderNameInput("");
                     setFolderModalState({ mode: "create" });
                   }}
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-surface-card hover:bg-surface-subtle text-accent-forest font-label-lg text-label-lg border border-hairline-border transition-all shadow-sm cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2.5 sm:py-3 rounded-full bg-surface-card hover:bg-surface-subtle text-accent-forest font-label-lg text-xs sm:text-label-lg whitespace-nowrap border border-hairline-border transition-all shadow-sm cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-[20px]">create_new_folder</span>
                   <span>{bi("New Folder", "Tạo thư mục")}</span>
@@ -839,7 +839,7 @@ function DecksPageContent() {
                 <button
                   type="button"
                   onClick={openCreateDeckModal}
-                  className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-primary-container hover:bg-accent-electric text-accent-forest font-headline-sm text-label-lg font-bold shadow-sm transition-all active:scale-[0.98] cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3.5 sm:px-7 py-2.5 sm:py-3.5 rounded-full bg-primary-container hover:bg-accent-electric text-accent-forest font-headline-sm text-xs sm:text-label-lg font-bold whitespace-nowrap shadow-sm transition-all active:scale-[0.98] cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-[22px]">add_circle</span>
                   <span>{bi("Create New Deck", "Tạo bộ từ mới")}</span>
@@ -848,11 +848,11 @@ function DecksPageContent() {
             </div>
 
             {/* 2 MAIN TABS: My Study Decks vs App Library */}
-            <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-2xl bg-surface-card border border-hairline-border w-fit">
+            <div className="grid grid-cols-2 sm:inline-flex items-center gap-1.5 sm:gap-2 p-1.5 rounded-2xl bg-surface-card border border-hairline-border w-full sm:w-fit">
               <button
                 type="button"
                 onClick={() => setMainTab("my-decks")}
-                className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-label-md text-sm font-bold transition-all cursor-pointer ${
+                className={`inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2.5 rounded-xl font-label-md text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer ${
                   mainTab === "my-decks"
                     ? "bg-accent-forest text-primary-container shadow-xs"
                     : "text-text-muted hover:text-accent-forest hover:bg-surface-subtle"
@@ -874,7 +874,7 @@ function DecksPageContent() {
               <button
                 type="button"
                 onClick={() => setMainTab("library")}
-                className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-label-md text-sm font-bold transition-all cursor-pointer ${
+                className={`inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2.5 rounded-xl font-label-md text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer ${
                   mainTab === "library"
                     ? "bg-accent-forest text-primary-container shadow-xs"
                     : "text-text-muted hover:text-accent-forest hover:bg-surface-subtle"

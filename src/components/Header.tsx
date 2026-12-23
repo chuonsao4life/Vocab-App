@@ -65,17 +65,17 @@ export function Header() {
   return (
     <>
       <header className="fixed top-0 inset-x-0 z-50 bg-surface-card/95 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
-        <div className="h-20 max-w-[1280px] mx-auto px-margin flex items-center justify-between gap-gutter">
+        <div className="h-16 md:h-20 max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-margin flex items-center justify-between gap-2 sm:gap-4 lg:gap-gutter">
           {/* Logo & Pill Navigation */}
           <div className="flex items-center gap-4 xl:gap-space-xl min-w-0">
             <Link className="flex items-center gap-space-xs group flex-shrink-0" href="/">
-              <div className="w-10 h-10 rounded-full bg-accent-forest flex items-center justify-center text-primary-container transition-transform duration-200 group-hover:scale-105">
-                <span className="material-symbols-outlined text-[22px]">bolt</span>
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-accent-forest flex items-center justify-center text-primary-container transition-transform duration-200 group-hover:scale-105">
+                <span className="material-symbols-outlined text-[18px] sm:text-[22px]">bolt</span>
               </div>
-              <span className="font-headline-sm text-headline-sm font-bold tracking-tight text-accent-forest">
+              <span className="font-headline-sm text-base sm:text-headline-sm font-bold tracking-tight text-accent-forest">
                 Vocab<span className="text-primary">App</span>
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-primary-container text-accent-forest font-label-sm text-label-sm tracking-wide uppercase">
+              <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-primary-container text-accent-forest font-label-sm text-label-sm tracking-wide uppercase">
                 Fast
               </span>
             </Link>
@@ -111,7 +111,7 @@ export function Header() {
           </div>
 
           {/* Right Status Cluster & Auth Controls */}
-          <div className="flex items-center gap-space-sm flex-shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-space-sm flex-shrink-0">
             {/* Language Switcher (EN / VI) - always accessible */}
             <LanguageSwitcher />
 
@@ -223,13 +223,13 @@ export function Header() {
               ) : (
                 <>
                   <Link
-                    className="inline-flex items-center justify-center px-4 sm:px-5 py-2 sm:py-2.5 rounded-full font-label-lg text-label-lg bg-surface-card hover:bg-surface-subtle text-accent-forest border border-hairline-border transition-colors shadow-2xs"
+                    className="inline-flex items-center justify-center px-3 sm:px-5 py-1.5 sm:py-2.5 rounded-full font-label-lg text-xs sm:text-label-lg whitespace-nowrap bg-surface-card hover:bg-surface-subtle text-accent-forest border border-hairline-border transition-colors shadow-2xs"
                     href="/login"
                   >
                     {t("nav.login")}
                   </Link>
                   <Link
-                    className="inline-flex items-center justify-center px-5 sm:px-6 py-2 sm:py-2.5 rounded-full font-label-lg text-label-lg bg-primary-container hover:bg-accent-electric text-accent-forest font-bold transition-all active:scale-[0.98] shadow-2xs"
+                    className="inline-flex items-center justify-center px-3.5 sm:px-6 py-1.5 sm:py-2.5 rounded-full font-label-lg text-xs sm:text-label-lg whitespace-nowrap bg-primary-container hover:bg-accent-electric text-accent-forest font-bold transition-all active:scale-[0.98] shadow-2xs"
                     href="/signup"
                   >
                     {t("nav.signup")}
@@ -255,7 +255,7 @@ export function Header() {
 
         {/* Mobile Navigation Drawer */}
         {user && mobileMenuOpen && (
-          <div className="lg:hidden bg-surface-card border-b border-hairline-border px-margin py-4 space-y-3 shadow-lg">
+          <div className="lg:hidden bg-surface-card border-b border-hairline-border px-4 sm:px-6 py-4 space-y-3 shadow-lg">
             {/* Mobile Gamification Bar */}
             <div className="flex items-center justify-between p-2.5 rounded-xl bg-surface-subtle text-label-sm">
               <div className="flex items-center gap-1 text-accent-forest font-bold">

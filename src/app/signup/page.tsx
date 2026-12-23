@@ -170,7 +170,7 @@ function SignupContent() {
           <div className="w-full space-y-6">
             {/* Top Sub-Header & Switcher */}
             <div className="flex items-center justify-between flex-wrap gap-4">
-              <Link href="/" className="flex items-center gap-2 group">
+              <Link href="/" className="hidden lg:flex items-center gap-2 group">
                 <div className="w-9 h-9 rounded-full bg-accent-forest flex items-center justify-center text-primary-container shadow-xs group-hover:scale-105 transition-transform">
                   <span className="material-symbols-outlined text-[20px]">bolt</span>
                 </div>
@@ -183,7 +183,7 @@ function SignupContent() {
               </Link>
 
               {/* Tab Switcher: Login / Register */}
-              <div className="bg-surface-subtle p-1 rounded-full flex items-center shadow-inner">
+              <div className="bg-surface-subtle p-1 rounded-full w-full lg:w-auto grid grid-cols-2 lg:flex items-center shadow-inner text-center">
                 <Link
                   className="px-4 py-1.5 rounded-full font-label-md text-label-md text-text-muted hover:text-accent-forest transition-colors"
                   href={`/login${next !== "/" ? `?next=${encodeURIComponent(next)}` : ""}`}
