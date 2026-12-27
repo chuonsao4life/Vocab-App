@@ -13,36 +13,38 @@ import {
   Check,
   RotateCcw,
   BookmarkCheck,
+  SlidersHorizontal,
+  GripVertical,
+  ChevronLeft,
+  ChevronRight,
+  ArrowRight,
+  Plus,
+  Sparkles,
+  EyeOff,
 } from "lucide-react";
 import { CardItem } from "@/lib/store/use-game-store";
-import { stripHtmlTags } from "@/lib/importer/anki-excel-importer";
 import { findMatchingCardIndex } from "@/lib/importer/card-matching";
+import {
+  BasePreviewRow,
+  BuiltInPresetType,
+  DEFAULT_CUSTOM_COLUMNS,
+  ImportColumnField,
+  PRESET_COLUMN_MAPS,
+  PresetType,
+  UNIQUE_DATA_FIELDS,
+  VALID_PRESETS,
+  areColumnStructuresEqual,
+  buildDynamicPlaceholder,
+  detectColumnsFromHeaderLine,
+  getActiveColumns,
+  parseBulkImportLines,
+  sanitizeCustomColumns,
+} from "@/lib/importer/bulk-import-config";
 import { ModalPortal } from "@/components/ui/modal-portal";
 import { CustomDropdown, DropdownOption } from "@/components/ui/custom-dropdown";
 import { useI18n, Locale } from "@/lib/i18n";
 
-const PRESET_OPTIONS: DropdownOption[] = [
-  { value: "basic", label: "Cơ bản: Từ vựng → Nghĩa (2 cột)" },
-  { value: "standard", label: "Tiêu chuẩn: Từ → IPA → Nghĩa (3 cột)" },
-  { value: "pos_meaning", label: "Từ loại: Từ → Loại từ → Nghĩa (3 cột)" },
-  { value: "full", label: "Đầy đủ: Từ → Loại từ → IPA → Nghĩa → Ví dụ (5 cột)" },
-  { value: "excel6", label: "Excel 6 cột: Từ → IPA → Nghĩa → Loại từ → Ví dụ (5-6 cột)" },
-];
-
-const DELIMITER_OPTIONS: DropdownOption[] = [
-  { value: "tab", label: "Tab (Excel / Google Sheets)" },
-  { value: "comma", label: "Dấu phẩy (,)" },
-  { value: "semicolon", label: "Chấm phẩy (;)" },
-  { value: "pipe", label: "Gạch đứng (|)" },
-  { value: "dash", label: "Gạch ngang ( - )" },
-  { value: "custom", label: "Tùy chỉnh..." },
-];
-
-const DUPLICATE_OPTIONS: DropdownOption[] = [
-  { value: "skip", label: "Bỏ qua từ đã có" },
-  { value: "overwrite", label: "Ghi đè cập nhật từ cũ" },
-  { value: "keep_both", label: "Vẫn thêm mới" },
-];
+export type { ImportColumnField, PresetType };
 
 interface SmartBulkImportModalProps {
   isOpen: boolean;
@@ -55,12 +57,12 @@ interface SmartBulkImportModalProps {
   ) => { addedCount: number; updatedCount: number; skippedCount: number };
 }
 
-export type PresetType = "basic" | "standard" | "pos_meaning" | "full" | "excel6";
 export type DelimiterType = "tab" | "comma" | "semicolon" | "pipe" | "dash" | "custom";
 export type DuplicateMode = "skip" | "overwrite" | "keep_both";
 
 interface BulkImportDefaultConfig {
   preset: PresetType;
+  customColumns: ImportColumnField[];
   delimiterType: DelimiterType;
   customDelimiter: string;
   duplicateMode: DuplicateMode;
@@ -68,12 +70,12 @@ interface BulkImportDefaultConfig {
 
 const BULK_IMPORT_DEFAULT_STORAGE_KEY = "vocabapp-bulk-import-default-config-v1";
 
-const VALID_PRESETS: PresetType[] = ["basic", "standard", "pos_meaning", "full", "excel6"];
 const VALID_DELIMITERS: DelimiterType[] = ["tab", "comma", "semicolon", "pipe", "dash", "custom"];
 const VALID_DUPLICATE_MODES: DuplicateMode[] = ["skip", "overwrite", "keep_both"];
 
 const SYSTEM_DEFAULT_CONFIG: BulkImportDefaultConfig = {
   preset: "full",
+  customColumns: [...DEFAULT_CUSTOM_COLUMNS],
   delimiterType: "pipe",
   customDelimiter: "",
   duplicateMode: "skip",
@@ -89,6 +91,10 @@ function loadSavedDefaultConfig(): BulkImportDefaultConfig {
       preset: VALID_PRESETS.includes(parsed.preset as PresetType)
         ? (parsed.preset as PresetType)
         : SYSTEM_DEFAULT_CONFIG.preset,
+      customColumns: sanitizeCustomColumns(
+        parsed.customColumns,
+        SYSTEM_DEFAULT_CONFIG.customColumns
+      ),
       delimiterType: VALID_DELIMITERS.includes(parsed.delimiterType as DelimiterType)
         ? (parsed.delimiterType as DelimiterType)
         : SYSTEM_DEFAULT_CONFIG.delimiterType,
@@ -103,17 +109,6 @@ function loadSavedDefaultConfig(): BulkImportDefaultConfig {
   }
 }
 
-interface BasePreviewRow {
-  rowId: string;
-  rawText: string;
-  word: string;
-  phoneticIpa: string;
-  meaning: string;
-  partOfSpeech: string;
-  exampleEn: string;
-  exampleVi: string;
-}
-
 interface ParsedPreviewRow extends BasePreviewRow {
   index: number;
   isValid: boolean;
@@ -125,6 +120,7 @@ interface EditRowDraft {
   word: string;
   phoneticIpa: string;
   partOfSpeech: string;
+  cefrLevel: string;
   meaning: string;
   exampleEn: string;
   exampleVi: string;
@@ -159,6 +155,110 @@ export function SmartBulkImportModal({
 }: SmartBulkImportModalProps) {
   const { locale, bi } = useI18n();
 
+  // 1. Compact 3 Configuration Dropdowns (loaded from user's saved default)
+  const [savedDefaultConfig, setSavedDefaultConfig] = React.useState<BulkImportDefaultConfig>(() =>
+    loadSavedDefaultConfig()
+  );
+  const [preset, setPreset] = React.useState<PresetType>(() => savedDefaultConfig.preset);
+  const [customColumns, setCustomColumns] = React.useState<ImportColumnField[]>(
+    () => savedDefaultConfig.customColumns
+  );
+  const [hasCustomizedColumns, setHasCustomizedColumns] = React.useState<boolean>(
+    () => savedDefaultConfig.preset === "custom"
+  );
+  const [draggedColIndex, setDraggedColIndex] = React.useState<number | null>(null);
+  const [dragOverColIndex, setDragOverColIndex] = React.useState<number | null>(null);
+  const [delimiterType, setDelimiterType] = React.useState<DelimiterType>(
+    () => savedDefaultConfig.delimiterType
+  );
+  const [customDelimiter, setCustomDelimiter] = React.useState<string>(
+    () => savedDefaultConfig.customDelimiter
+  );
+  const [duplicateMode, setDuplicateMode] = React.useState<DuplicateMode>(
+    () => savedDefaultConfig.duplicateMode
+  );
+  const [defaultSavedFeedback, setDefaultSavedFeedback] = React.useState<boolean>(false);
+
+  const columnFieldMeta = React.useMemo<
+    Record<
+      ImportColumnField,
+      {
+        label: string;
+        shortLabel: string;
+        required?: boolean;
+        chipClass: string;
+        badgeClass: string;
+      }
+    >
+  >(
+    () => ({
+      word: {
+        label: bi("Word", "Từ vựng"),
+        shortLabel: bi("Word", "Từ"),
+        required: true,
+        chipClass:
+          "bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200",
+        badgeClass: "bg-emerald-600 text-white",
+      },
+      meaning: {
+        label: bi("Meaning", "Nghĩa"),
+        shortLabel: bi("Meaning", "Nghĩa"),
+        required: true,
+        chipClass:
+          "bg-indigo-50 dark:bg-indigo-950/50 border-indigo-300 dark:border-indigo-700 text-indigo-900 dark:text-indigo-200",
+        badgeClass: "bg-indigo-600 text-white",
+      },
+      phoneticIpa: {
+        label: bi("IPA", "Phiên âm IPA"),
+        shortLabel: "IPA",
+        chipClass:
+          "bg-teal-50 dark:bg-teal-950/40 border-teal-200 dark:border-teal-800 text-teal-800 dark:text-teal-200",
+        badgeClass: "bg-teal-600 text-white",
+      },
+      partOfSpeech: {
+        label: bi("POS", "Loại từ"),
+        shortLabel: bi("POS", "Loại từ"),
+        chipClass:
+          "bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-800 text-sky-800 dark:text-sky-200",
+        badgeClass: "bg-sky-600 text-white",
+      },
+      cefrLevel: {
+        label: bi("CEFR Level", "Cấp độ CEFR"),
+        shortLabel: "CEFR",
+        chipClass:
+          "bg-violet-50 dark:bg-violet-950/40 border-violet-200 dark:border-violet-800 text-violet-800 dark:text-violet-200",
+        badgeClass: "bg-violet-600 text-white",
+      },
+      exampleEn: {
+        label: bi("Example (EN)", "Ví dụ (EN)"),
+        shortLabel: bi("Ex EN", "Ví dụ"),
+        chipClass:
+          "bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200",
+        badgeClass: "bg-amber-600 text-white",
+      },
+      exampleVi: {
+        label: bi("Example (VI)", "Dịch ví dụ"),
+        shortLabel: bi("Ex VI", "Dịch VD"),
+        chipClass:
+          "bg-orange-50 dark:bg-orange-950/40 border-orange-200 dark:border-orange-800 text-orange-800 dark:text-orange-200",
+        badgeClass: "bg-orange-600 text-white",
+      },
+      ignore: {
+        label: bi("Skip column", "Bỏ qua cột"),
+        shortLabel: bi("Skip", "Bỏ qua"),
+        chipClass:
+          "bg-slate-100/90 dark:bg-slate-800/80 border-dashed border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300",
+        badgeClass: "bg-slate-500 text-white",
+      },
+    }),
+    [bi]
+  );
+
+  const customStructureSummary = React.useMemo(
+    () => customColumns.map((col) => columnFieldMeta[col].shortLabel).join(" → "),
+    [customColumns, columnFieldMeta]
+  );
+
   const presetOptions: DropdownOption[] = React.useMemo(
     () => [
       { value: "basic", label: bi("Basic: Word → Meaning (2 cols)", "Cơ bản: Từ vựng → Nghĩa (2 cột)") },
@@ -166,8 +266,17 @@ export function SmartBulkImportModal({
       { value: "pos_meaning", label: bi("POS: Word → POS → Meaning (3 cols)", "Từ loại: Từ → Loại từ → Nghĩa (3 cột)") },
       { value: "full", label: bi("Full: Word → POS → IPA → Meaning → Example (5 cols)", "Đầy đủ: Từ → Loại từ → IPA → Nghĩa → Ví dụ (5 cột)") },
       { value: "excel6", label: bi("Excel 6-Col: Word → IPA → Meaning → POS → Example", "Excel 6 cột: Từ → IPA → Nghĩa → Loại từ → Ví dụ (5-6 cột)") },
+      {
+        value: "custom",
+        label: bi(
+          `Custom: ${customStructureSummary} (${customColumns.length} cols)`,
+          `Tùy chỉnh: ${customStructureSummary} (${customColumns.length} cột)`
+        ),
+        description: bi("Choose, add, skip & reorder any columns", "Tự chọn, bỏ qua & sắp xếp thứ tự cột tùy ý"),
+        icon: <SlidersHorizontal className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />,
+      },
     ],
-    [bi]
+    [bi, customStructureSummary, customColumns.length]
   );
 
   const delimiterOptions: DropdownOption[] = React.useMemo(
@@ -190,21 +299,6 @@ export function SmartBulkImportModal({
     ],
     [bi]
   );
-  // 1. Compact 3 Configuration Dropdowns (loaded from user's saved default)
-  const [savedDefaultConfig, setSavedDefaultConfig] = React.useState<BulkImportDefaultConfig>(() =>
-    loadSavedDefaultConfig()
-  );
-  const [preset, setPreset] = React.useState<PresetType>(() => savedDefaultConfig.preset);
-  const [delimiterType, setDelimiterType] = React.useState<DelimiterType>(
-    () => savedDefaultConfig.delimiterType
-  );
-  const [customDelimiter, setCustomDelimiter] = React.useState<string>(
-    () => savedDefaultConfig.customDelimiter
-  );
-  const [duplicateMode, setDuplicateMode] = React.useState<DuplicateMode>(
-    () => savedDefaultConfig.duplicateMode
-  );
-  const [defaultSavedFeedback, setDefaultSavedFeedback] = React.useState<boolean>(false);
 
   // Sync saved defaults whenever the modal opens
   React.useEffect(() => {
@@ -212,14 +306,66 @@ export function SmartBulkImportModal({
     const loaded = loadSavedDefaultConfig();
     setSavedDefaultConfig(loaded);
     setPreset(loaded.preset);
+    setCustomColumns(loaded.customColumns);
+    setHasCustomizedColumns(loaded.preset === "custom");
     setDelimiterType(loaded.delimiterType);
     setCustomDelimiter(loaded.customDelimiter);
     setDuplicateMode(loaded.duplicateMode);
     setDefaultSavedFeedback(false);
   }, [isOpen]);
 
+  const handleSelectPreset = (nextPreset: PresetType) => {
+    if (nextPreset === "custom" && preset !== "custom" && !hasCustomizedColumns) {
+      // Seed custom columns from the preset the user was just viewing for smooth tweaking
+      setCustomColumns([...PRESET_COLUMN_MAPS[preset as BuiltInPresetType]]);
+    }
+    setPreset(nextPreset);
+  };
+
+  const handleAddCustomColumn = (field: ImportColumnField) => {
+    setCustomColumns((prev) => {
+      if (field !== "ignore" && prev.includes(field)) return prev;
+      return [...prev, field];
+    });
+    setHasCustomizedColumns(true);
+  };
+
+  const handleRemoveCustomColumn = (index: number) => {
+    setCustomColumns((prev) => {
+      if (prev.length <= 1) return prev;
+      return prev.filter((_, idx) => idx !== index);
+    });
+    setHasCustomizedColumns(true);
+  };
+
+  const handleMoveCustomColumn = (fromIndex: number, toIndex: number) => {
+    setCustomColumns((prev) => {
+      if (
+        fromIndex === toIndex ||
+        fromIndex < 0 ||
+        toIndex < 0 ||
+        fromIndex >= prev.length ||
+        toIndex >= prev.length
+      ) {
+        return prev;
+      }
+      const next = [...prev];
+      const [moved] = next.splice(fromIndex, 1);
+      next.splice(toIndex, 0, moved);
+      return next;
+    });
+    setHasCustomizedColumns(true);
+  };
+
+  const handleResetCustomColumns = () => {
+    setCustomColumns([...DEFAULT_CUSTOM_COLUMNS]);
+    setHasCustomizedColumns(true);
+  };
+
   const isCurrentMatchingDefault =
     preset === savedDefaultConfig.preset &&
+    (preset !== "custom" ||
+      areColumnStructuresEqual(customColumns, savedDefaultConfig.customColumns)) &&
     delimiterType === savedDefaultConfig.delimiterType &&
     (delimiterType !== "custom" || customDelimiter === savedDefaultConfig.customDelimiter) &&
     duplicateMode === savedDefaultConfig.duplicateMode;
@@ -227,6 +373,7 @@ export function SmartBulkImportModal({
   const handleSaveAsDefault = () => {
     const nextConfig: BulkImportDefaultConfig = {
       preset,
+      customColumns: [...customColumns],
       delimiterType,
       customDelimiter: delimiterType === "custom" ? customDelimiter : "",
       duplicateMode,
@@ -243,6 +390,8 @@ export function SmartBulkImportModal({
 
   const handleRestoreDefaultConfig = () => {
     setPreset(savedDefaultConfig.preset);
+    setCustomColumns([...savedDefaultConfig.customColumns]);
+    setHasCustomizedColumns(savedDefaultConfig.preset === "custom");
     setDelimiterType(savedDefaultConfig.delimiterType);
     setCustomDelimiter(savedDefaultConfig.customDelimiter);
     setDuplicateMode(savedDefaultConfig.duplicateMode);
@@ -276,164 +425,39 @@ export function SmartBulkImportModal({
     }
   }, [delimiterType, customDelimiter]);
 
-  // Dynamic placeholder based on current delimiter & preset
+  const activeColumns = React.useMemo(
+    () => getActiveColumns(preset, customColumns),
+    [preset, customColumns]
+  );
+
+  // Detect column structure automatically when line 1 looks like a header row
+  const detectedHeaderColumns = React.useMemo(
+    () => detectColumnsFromHeaderLine(rawText, actualDelimiter),
+    [rawText, actualDelimiter]
+  );
+
+  const canApplyDetectedHeader =
+    detectedHeaderColumns !== null &&
+    !areColumnStructuresEqual(detectedHeaderColumns, activeColumns);
+
+  const handleApplyDetectedHeader = () => {
+    if (!detectedHeaderColumns) return;
+    setCustomColumns(detectedHeaderColumns);
+    setHasCustomizedColumns(true);
+    setPreset("custom");
+  };
+
+  // Dynamic placeholder based on current delimiter & active column structure
   const dynamicPlaceholder = React.useMemo(() => {
     const s = delimiterType === "tab" ? "\t" : actualDelimiter;
-    switch (preset) {
-      case "basic":
-        return `wao${s}bất ngờ\nomg${s}bất ngờ vãi chưởng\nwtf${s}khó hiểu, ngạc nhiên\nresilient${s}kiên cường, có khả năng phục hồi nhanh`;
-      case "standard":
-        return `resilient${s}/rɪˈzɪl.jənt/${s}kiên cường, phục hồi nhanh\nunprecedented${s}/ʌnˈpres.ɪ.den.tɪd/${s}chưa từng có tiền lệ\nmitigate${s}/ˈmɪt.ɪ.ɡeɪt/${s}giảm nhẹ hậu quả`;
-      case "pos_meaning":
-        return `resilient${s}adj${s}kiên cường, phục hồi nhanh\nunprecedented${s}adj${s}chưa từng có tiền lệ\nmitigate${s}verb${s}giảm nhẹ hậu quả tiêu cực`;
-      case "full":
-        return `resilient${s}adj${s}/rɪˈzɪl.jənt/${s}kiên cường, phục hồi nhanh${s}Babies are far more resilient.\nunprecedented${s}adj${s}/ʌnˈpres.ɪ.den.tɪd/${s}chưa từng có tiền lệ${s}The government took unprecedented measures.`;
-      case "excel6":
-        return `resilient${s}/rɪˈzɪl.jənt/${s}kiên cường, phục hồi nhanh${s}adj${s}Babies are far more resilient.`;
-    }
-  }, [preset, delimiterType, actualDelimiter]);
+    return buildDynamicPlaceholder(preset, activeColumns, s);
+  }, [preset, activeColumns, delimiterType, actualDelimiter]);
 
   // Real-time Parser with strict delimiter splitting (NO spaces splitting, NO .filter(Boolean) on split columns)
-  const rawParsedRows: BasePreviewRow[] = React.useMemo(() => {
-    if (!rawText.trim()) return [];
-
-    const lines = rawText.split(/\r?\n/);
-    const results: BasePreviewRow[] = [];
-    let lineIdx = 0;
-
-    for (const rawLine of lines) {
-      if (rawLine.trim() === "") continue;
-      lineIdx++;
-
-      // Check if line 1 is a header
-      const lower = rawLine.trim().toLowerCase();
-      if (
-        lineIdx === 1 &&
-        (lower.startsWith("word") ||
-          lower.startsWith("từ") ||
-          lower.startsWith("front") ||
-          lower.startsWith("mặt trước"))
-      ) {
-        continue;
-      }
-
-      // STRICT DELIMITER SPLITTING ONLY:
-      // Split strictly by actualDelimiter and preserve positional indexes!
-      const rawParts = rawLine.split(actualDelimiter).map((cell) => {
-        let cleaned = cell.trim();
-        if (
-          (cleaned.startsWith('"') && cleaned.endsWith('"')) ||
-          (cleaned.startsWith("'") && cleaned.endsWith("'"))
-        ) {
-          cleaned = cleaned.slice(1, -1).trim();
-        }
-        return stripHtmlTags(cleaned);
-      });
-
-      let word = "";
-      let phoneticIpa = "";
-      let partOfSpeech = "";
-      let meaning = "";
-      let exampleEn = "";
-      let exampleVi = "";
-
-      switch (preset) {
-        case "basic": {
-          // Preset 1: [Word, Meaning] (2 columns)
-          word = rawParts[0] || "";
-          if (rawParts.length >= 2) {
-            if (rawParts[1] === "") {
-              meaning = "";
-            } else {
-              // Join remaining trailing parts back into meaning in case meaning itself contains delimiter
-              const trailing = rawParts.slice(1).filter((p) => p !== "");
-              meaning = trailing.join(actualDelimiter).trim();
-            }
-          }
-          break;
-        }
-
-        case "standard": {
-          // Preset 2: [Word, IPA, Meaning] (3 columns)
-          word = rawParts[0] || "";
-          phoneticIpa = rawParts[1] || "";
-          if (rawParts.length >= 3) {
-            if (rawParts[2] === "") {
-              meaning = "";
-            } else {
-              const trailing = rawParts.slice(2).filter((p) => p !== "");
-              meaning = trailing.join(actualDelimiter).trim();
-            }
-          }
-          break;
-        }
-
-        case "pos_meaning": {
-          // Preset 3: [Word, POS, Meaning] (3 columns)
-          word = rawParts[0] || "";
-          partOfSpeech = rawParts[1] || "";
-          if (rawParts.length >= 3) {
-            if (rawParts[2] === "") {
-              meaning = "";
-            } else {
-              const trailing = rawParts.slice(2).filter((p) => p !== "");
-              meaning = trailing.join(actualDelimiter).trim();
-            }
-          }
-          break;
-        }
-
-        case "full": {
-          // Preset 4: [Word, POS, IPA, Meaning, Example] (5 columns)
-          word = rawParts[0] || "";
-          partOfSpeech = rawParts[1] || "";
-          phoneticIpa = rawParts[2] || "";
-          meaning = rawParts[3] || "";
-          if (rawParts.length >= 5) {
-            if (rawParts[4] === "") {
-              exampleEn = "";
-            } else {
-              const trailing = rawParts.slice(4).filter((p) => p !== "");
-              exampleEn = trailing.join(actualDelimiter).trim();
-            }
-          }
-          break;
-        }
-
-        case "excel6": {
-          // Preset 5: [Word, IPA, Meaning, POS, ExampleEn, ExampleVi]
-          word = rawParts[0] || "";
-          phoneticIpa = rawParts[1] || "";
-          meaning = rawParts[2] || "";
-          partOfSpeech = rawParts[3] || "";
-          exampleEn = rawParts[4] || "";
-          if (rawParts.length >= 6) {
-            if (rawParts[5] === "") {
-              exampleVi = "";
-            } else {
-              const trailing = rawParts.slice(5).filter((p) => p !== "");
-              exampleVi = trailing.join(actualDelimiter).trim();
-            }
-          }
-          break;
-        }
-      }
-
-      results.push({
-        rowId: `row_${lineIdx}`,
-        rawText: rawLine,
-        word,
-        // No fake data fabrication! Leave unmapped fields empty
-        phoneticIpa,
-        meaning,
-        partOfSpeech,
-        exampleEn,
-        exampleVi,
-      });
-    }
-
-    return results;
-  }, [rawText, actualDelimiter, preset]);
+  const rawParsedRows: BasePreviewRow[] = React.useMemo(
+    () => parseBulkImportLines(rawText, actualDelimiter, activeColumns),
+    [rawText, actualDelimiter, activeColumns]
+  );
 
   // Đồng bộ lại bản preview khi người dùng thay đổi dữ liệu thô, preset hoặc ký tự ngăn cách
   React.useEffect(() => {
@@ -475,19 +499,21 @@ export function SmartBulkImportModal({
   const duplicateRows = validRows.filter((r) => r.isDuplicate);
 
   const showIpaCol =
-    preset === "standard" ||
-    preset === "full" ||
-    preset === "excel6" ||
-    draftRows.some((r) => Boolean(r.phoneticIpa));
+    activeColumns.includes("phoneticIpa") || draftRows.some((r) => Boolean(r.phoneticIpa));
   const showPosCol =
-    preset === "pos_meaning" ||
-    preset === "full" ||
-    preset === "excel6" ||
-    draftRows.some((r) => Boolean(r.partOfSpeech));
+    activeColumns.includes("partOfSpeech") || draftRows.some((r) => Boolean(r.partOfSpeech));
+  const showCefrCol =
+    activeColumns.includes("cefrLevel") || draftRows.some((r) => Boolean(r.cefrLevel));
   const showExampleCol =
-    preset === "full" ||
-    preset === "excel6" ||
-    draftRows.some((r) => Boolean(r.exampleEn));
+    activeColumns.includes("exampleEn") || draftRows.some((r) => Boolean(r.exampleEn));
+  const showExampleViCol =
+    activeColumns.includes("exampleVi") || draftRows.some((r) => Boolean(r.exampleVi));
+
+  const customMissingWord = preset === "custom" && !customColumns.includes("word");
+  const customMissingMeaning = preset === "custom" && !customColumns.includes("meaning");
+  const availableFieldsToAdd = UNIQUE_DATA_FIELDS.filter(
+    (field) => !customColumns.includes(field)
+  );
 
   const handleStartEdit = (row: ParsedPreviewRow) => {
     setEditingRowId(row.rowId);
@@ -495,6 +521,7 @@ export function SmartBulkImportModal({
       word: row.word,
       phoneticIpa: row.phoneticIpa,
       partOfSpeech: row.partOfSpeech,
+      cefrLevel: row.cefrLevel,
       meaning: row.meaning,
       exampleEn: row.exampleEn,
       exampleVi: row.exampleVi,
@@ -516,6 +543,7 @@ export function SmartBulkImportModal({
               word: editDraft.word.trim(),
               phoneticIpa: editDraft.phoneticIpa.trim(),
               partOfSpeech: editDraft.partOfSpeech.trim(),
+              cefrLevel: editDraft.cefrLevel.trim(),
               meaning: editDraft.meaning.trim(),
               exampleEn: editDraft.exampleEn.trim(),
               exampleVi: editDraft.exampleVi.trim(),
@@ -575,6 +603,7 @@ export function SmartBulkImportModal({
               word: editDraft.word.trim(),
               phoneticIpa: editDraft.phoneticIpa.trim(),
               partOfSpeech: editDraft.partOfSpeech.trim(),
+              cefrLevel: editDraft.cefrLevel.trim(),
               meaning: editDraft.meaning.trim(),
               exampleEn: editDraft.exampleEn.trim(),
               exampleVi: editDraft.exampleVi.trim(),
@@ -598,6 +627,7 @@ export function SmartBulkImportModal({
       phoneticIpa: r.phoneticIpa || "",
       meaning: r.meaning,
       partOfSpeech: r.partOfSpeech || "",
+      ...(r.cefrLevel?.trim() ? { cefrLevel: r.cefrLevel.trim() } : {}),
       exampleEn: r.exampleEn || "",
       exampleVi: r.exampleVi || "",
       srsLevel: 0,
@@ -670,7 +700,7 @@ export function SmartBulkImportModal({
               </label>
               <CustomDropdown
                 value={preset}
-                onChange={(val) => setPreset(val as PresetType)}
+                onChange={(val) => handleSelectPreset(val as PresetType)}
                 options={presetOptions}
               />
             </div>
@@ -712,6 +742,224 @@ export function SmartBulkImportModal({
               />
             </div>
           </div>
+
+          {/* Custom Column Structure Builder */}
+          {preset === "custom" && (
+            <div className="p-3.5 rounded-xl bg-white dark:bg-[#121826] border border-emerald-200/80 dark:border-emerald-900/60 space-y-3 animate-in fade-in duration-150">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
+                    <SlidersHorizontal className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span>{bi("Custom Column Order", "Thứ tự cột tùy chỉnh")}</span>
+                  </span>
+                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-semibold">
+                    {bi(`${customColumns.length} cols`, `${customColumns.length} cột`)}
+                  </span>
+                  <span className="hidden sm:inline text-[11px] text-slate-400">
+                    {bi("Drag or use arrows to reorder", "Kéo thả hoặc nhấn mũi tên để đổi vị trí")}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  {canApplyDetectedHeader && detectedHeaderColumns && (
+                    <button
+                      type="button"
+                      onClick={handleApplyDetectedHeader}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-950 border border-indigo-200 dark:border-indigo-800 transition-colors cursor-pointer"
+                    >
+                      <Sparkles className="h-3 w-3" />
+                      <span>{bi("Detect from header", "Nhận diện từ dòng đầu")}</span>
+                    </button>
+                  )}
+                  {!areColumnStructuresEqual(customColumns, DEFAULT_CUSTOM_COLUMNS) && (
+                    <button
+                      type="button"
+                      onClick={handleResetCustomColumns}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      <span>{bi("Reset", "Đặt lại")}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Ordered Draggable Column Pills */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {customColumns.map((col, idx) => {
+                  const meta = columnFieldMeta[col];
+                  const isDragged = draggedColIndex === idx;
+                  const isDragTarget =
+                    dragOverColIndex === idx && draggedColIndex !== null && draggedColIndex !== idx;
+
+                  return (
+                    <React.Fragment key={`${col}-${idx}`}>
+                      <div
+                        draggable
+                        onDragStart={(e) => {
+                          setDraggedColIndex(idx);
+                          e.dataTransfer.effectAllowed = "move";
+                          e.dataTransfer.setData("text/plain", String(idx));
+                        }}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = "move";
+                          if (dragOverColIndex !== idx) setDragOverColIndex(idx);
+                        }}
+                        onDragLeave={() => {
+                          if (dragOverColIndex === idx) setDragOverColIndex(null);
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          const fromIdx =
+                            draggedColIndex !== null
+                              ? draggedColIndex
+                              : Number(e.dataTransfer.getData("text/plain"));
+                          if (!Number.isNaN(fromIdx)) {
+                            handleMoveCustomColumn(fromIdx, idx);
+                          }
+                          setDraggedColIndex(null);
+                          setDragOverColIndex(null);
+                        }}
+                        onDragEnd={() => {
+                          setDraggedColIndex(null);
+                          setDragOverColIndex(null);
+                        }}
+                        className={`inline-flex items-center gap-1.5 pl-1.5 pr-1 py-1 rounded-xl border text-xs font-semibold transition-all select-none ${
+                          meta.chipClass
+                        } ${isDragged ? "opacity-45 scale-95" : ""} ${
+                          isDragTarget
+                            ? "ring-2 ring-emerald-500 ring-offset-1 dark:ring-offset-[#121826]"
+                            : ""
+                        }`}
+                      >
+                        <span
+                          className="cursor-grab active:cursor-grabbing opacity-50 hover:opacity-100"
+                          title={bi("Drag to reorder", "Kéo để đổi vị trí")}
+                        >
+                          <GripVertical className="h-3.5 w-3.5" />
+                        </span>
+                        <span
+                          className={`h-4 min-w-[16px] px-1 rounded-md text-[10px] font-mono font-bold inline-flex items-center justify-center ${meta.badgeClass}`}
+                        >
+                          {idx + 1}
+                        </span>
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                          {col === "ignore" && <EyeOff className="h-3 w-3 opacity-70" />}
+                          <span>{meta.label}</span>
+                          {meta.required && (
+                            <span className="text-rose-500 font-bold" title={bi("Required", "Bắt buộc")}>
+                              *
+                            </span>
+                          )}
+                        </span>
+
+                        <div className="inline-flex items-center gap-0.5 ml-0.5 pl-1 border-l border-current/15">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => handleMoveCustomColumn(idx, idx - 1)}
+                            className="h-5 w-5 rounded-md hover:bg-black/10 dark:hover:bg-white/10 disabled:opacity-25 disabled:pointer-events-none inline-flex items-center justify-center transition-colors cursor-pointer"
+                            title={bi("Move left", "Dịch sang trái")}
+                            aria-label={bi("Move column left", "Dịch cột sang trái")}
+                          >
+                            <ChevronLeft className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === customColumns.length - 1}
+                            onClick={() => handleMoveCustomColumn(idx, idx + 1)}
+                            className="h-5 w-5 rounded-md hover:bg-black/10 dark:hover:bg-white/10 disabled:opacity-25 disabled:pointer-events-none inline-flex items-center justify-center transition-colors cursor-pointer"
+                            title={bi("Move right", "Dịch sang phải")}
+                            aria-label={bi("Move column right", "Dịch cột sang phải")}
+                          >
+                            <ChevronRight className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={customColumns.length <= 1}
+                            onClick={() => handleRemoveCustomColumn(idx)}
+                            className="h-5 w-5 rounded-md hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400 disabled:opacity-25 disabled:pointer-events-none inline-flex items-center justify-center transition-colors cursor-pointer"
+                            title={bi("Remove column", "Xóa cột này")}
+                            aria-label={bi("Remove column", "Xóa cột")}
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
+                      </div>
+
+                      {idx < customColumns.length - 1 && (
+                        <ArrowRight className="h-3 w-3 text-slate-300 dark:text-slate-600 flex-shrink-0" />
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+              </div>
+
+              {/* Add Column Palette */}
+              <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800/90">
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mr-0.5">
+                  {bi("Add column:", "Thêm cột:")}
+                </span>
+
+                {availableFieldsToAdd.map((field) => {
+                  const meta = columnFieldMeta[field];
+                  const isMissingRequired = Boolean(meta.required);
+                  return (
+                    <button
+                      key={field}
+                      type="button"
+                      onClick={() => handleAddCustomColumn(field)}
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                        isMissingRequired
+                          ? "bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-700 hover:bg-rose-100 dark:hover:bg-rose-950"
+                          : "bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30"
+                      }`}
+                    >
+                      <Plus className="h-3 w-3" />
+                      <span>{meta.label}</span>
+                      {meta.required && <span className="text-rose-500">*</span>}
+                    </button>
+                  );
+                })}
+
+                <button
+                  type="button"
+                  onClick={() => handleAddCustomColumn("ignore")}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border border-dashed border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 bg-slate-50/70 dark:bg-slate-900/50 hover:border-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                  title={bi(
+                    "Ignore an extra column (e.g. row number, tag, or date)",
+                    "Bỏ qua một cột thừa trong dữ liệu (ví dụ: STT, ghi chú, ngày tháng)"
+                  )}
+                >
+                  <Plus className="h-3 w-3" />
+                  <span>{bi("Skip column", "Bỏ qua cột")}</span>
+                </button>
+              </div>
+
+              {(customMissingWord || customMissingMeaning) && (
+                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 text-[11px] font-medium text-rose-700 dark:text-rose-300">
+                  <AlertCircle className="h-3.5 w-3.5 text-rose-500 flex-shrink-0" />
+                  <span>
+                    {customMissingWord && customMissingMeaning
+                      ? bi(
+                          'Add both "Word" and "Meaning" columns so rows can be imported.',
+                          'Cần có cả cột "Từ vựng" và "Nghĩa" để import thẻ hợp lệ.'
+                        )
+                      : customMissingWord
+                      ? bi(
+                          'Missing required "Word" column — click "+ Word *" above to add it.',
+                          'Thiếu cột bắt buộc "Từ vựng" — bấm "+ Từ vựng *" ở trên để thêm.'
+                        )
+                      : bi(
+                          'Missing required "Meaning" column — click "+ Meaning *" above to add it.',
+                          'Thiếu cột bắt buộc "Nghĩa" — bấm "+ Nghĩa *" ở trên để thêm.'
+                        )}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Default Config Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-200/70 dark:border-slate-800">
@@ -762,8 +1010,25 @@ export function SmartBulkImportModal({
         {/* 3.1 RAW INPUT TEXTAREA (FIXED HEIGHT & 2-WAY SCROLL) */}
         {/* ========================================================================= */}
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300">
-            <span>{bi("Paste raw data here:", "Dán dữ liệu thô vào đây:")}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-700 dark:text-slate-300">
+            <div className="flex flex-wrap items-center gap-2">
+              <span>{bi("Paste raw data here:", "Dán dữ liệu thô vào đây:")}</span>
+              {canApplyDetectedHeader && detectedHeaderColumns && preset !== "custom" && (
+                <button
+                  type="button"
+                  onClick={handleApplyDetectedHeader}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-950 transition-colors cursor-pointer"
+                >
+                  <Sparkles className="h-3 w-3" />
+                  <span>
+                    {bi(
+                      `Auto-map header (${detectedHeaderColumns.length} cols)`,
+                      `Tự khớp dòng tiêu đề (${detectedHeaderColumns.length} cột)`
+                    )}
+                  </span>
+                </button>
+              )}
+            </div>
             <span className="text-[11px] text-slate-400 font-normal">
               {bi("Supports ", "Hỗ trợ phím tắt ")}
               <kbd className="bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded font-mono">Ctrl + V</kbd>
@@ -855,9 +1120,15 @@ export function SmartBulkImportModal({
                     {showPosCol && (
                       <th className="py-2.5 px-3 whitespace-nowrap min-w-[90px]">{bi("POS", "Loại từ")}</th>
                     )}
+                    {showCefrCol && (
+                      <th className="py-2.5 px-3 whitespace-nowrap min-w-[76px]">CEFR</th>
+                    )}
                     <th className="py-2.5 px-4 whitespace-nowrap min-w-[180px]">{bi("Meaning", "Nghĩa tiếng Việt")}</th>
                     {showExampleCol && (
                       <th className="py-2.5 px-4 whitespace-nowrap min-w-[180px]">{bi("Example", "Câu ví dụ")}</th>
+                    )}
+                    {showExampleViCol && (
+                      <th className="py-2.5 px-4 whitespace-nowrap min-w-[180px]">{bi("Example (VI)", "Dịch ví dụ")}</th>
                     )}
                     <th className="sticky right-0 z-30 py-2.5 px-3 w-20 text-right whitespace-nowrap bg-slate-50 dark:bg-slate-900 border-l border-slate-200/80 dark:border-slate-800 shadow-[-6px_0_12px_-6px_rgba(15,23,42,0.12)]">
                       {bi("Actions", "Thao tác")}
@@ -1005,6 +1276,32 @@ export function SmartBulkImportModal({
                           </td>
                         )}
 
+                        {/* Cấp độ CEFR */}
+                        {showCefrCol && (
+                          <td className="py-2 px-3 whitespace-nowrap">
+                            {isEditing ? (
+                              <input
+                                type="text"
+                                value={editDraft.cefrLevel}
+                                onChange={(e) =>
+                                  setEditDraft((prev) =>
+                                    prev ? { ...prev, cefrLevel: e.target.value } : prev
+                                  )
+                                }
+                                onKeyDown={handleEditKeyDown}
+                                placeholder="B2"
+                                className="w-full min-w-[56px] h-7 px-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-[11px] font-mono text-violet-700 dark:text-violet-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                              />
+                            ) : row.cefrLevel ? (
+                              <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800">
+                                {row.cefrLevel}
+                              </span>
+                            ) : (
+                              <span className="text-slate-400 font-mono">—</span>
+                            )}
+                          </td>
+                        )}
+
                         {/* Nghĩa tiếng Việt */}
                         <td className="py-2 px-4 text-slate-800 dark:text-slate-200 font-medium">
                           {isEditing ? (
@@ -1045,11 +1342,33 @@ export function SmartBulkImportModal({
                                   )
                                 }
                                 onKeyDown={handleEditKeyDown}
-                                placeholder="Câu ví dụ..."
+                                placeholder={bi("Example sentence...", "Câu ví dụ...")}
                                 className="w-full min-w-[150px] h-7 px-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-[11px] text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                               />
                             ) : (
                               row.exampleEn || <span className="text-slate-400 font-mono">—</span>
+                            )}
+                          </td>
+                        )}
+
+                        {/* Dịch câu ví dụ */}
+                        {showExampleViCol && (
+                          <td className="py-2 pl-4 pr-6 text-slate-600 dark:text-slate-300 text-[11px] whitespace-nowrap">
+                            {isEditing ? (
+                              <input
+                                type="text"
+                                value={editDraft.exampleVi}
+                                onChange={(e) =>
+                                  setEditDraft((prev) =>
+                                    prev ? { ...prev, exampleVi: e.target.value } : prev
+                                  )
+                                }
+                                onKeyDown={handleEditKeyDown}
+                                placeholder={bi("Example translation...", "Dịch câu ví dụ...")}
+                                className="w-full min-w-[150px] h-7 px-2 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-[11px] text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                              />
+                            ) : (
+                              row.exampleVi || <span className="text-slate-400 font-mono">—</span>
                             )}
                           </td>
                         )}
