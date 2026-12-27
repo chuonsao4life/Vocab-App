@@ -20,6 +20,7 @@ import {
   LayoutGrid,
   Table as TableIcon,
   ChevronDown,
+  Tag,
 } from "lucide-react";
 import { CardItem } from "@/lib/store/use-game-store";
 import { soundFX } from "@/lib/audio";
@@ -112,6 +113,25 @@ export function VocabTable({
   // Selection State
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(new Set());
 
+  // Collect all unique custom column names across cards in this deck
+  const customColumnNames = React.useMemo(() => {
+    const names: string[] = [];
+    const seen = new Set<string>();
+    for (const card of cards) {
+      if (!card.customFields) continue;
+      for (const [k, v] of Object.entries(card.customFields)) {
+        const key = k.trim();
+        if (!key || !v?.trim()) continue;
+        const lower = key.toLowerCase();
+        if (!seen.has(lower)) {
+          seen.add(lower);
+          names.push(key);
+        }
+      }
+    }
+    return names;
+  }, [cards]);
+
   // Filter Logic
   const filteredCards = React.useMemo(() => {
     return cards.filter((card) => {
@@ -121,7 +141,10 @@ export function VocabTable({
         const matchWord = card.word.toLowerCase().includes(q);
         const matchMeaning = card.meaning.toLowerCase().includes(q);
         const matchIpa = (card.phoneticIpa || "").toLowerCase().includes(q);
-        if (!matchWord && !matchMeaning && !matchIpa) return false;
+        const matchCustom = card.customFields
+          ? Object.values(card.customFields).some((v) => v.toLowerCase().includes(q))
+          : false;
+        if (!matchWord && !matchMeaning && !matchIpa && !matchCustom) return false;
       }
 
       // 2. SRS Level Filter
@@ -435,6 +458,19 @@ export function VocabTable({
                   {/* Column 5: Example */}
                   <th className="py-3 px-4 min-w-[260px] hidden md:table-cell">{bi("Example", "Câu ví dụ")}</th>
 
+                  {/* Dynamic User Custom Columns */}
+                  {customColumnNames.map((colName) => (
+                    <th
+                      key={`th-deck-custom-${colName}`}
+                      className="py-3 px-3 min-w-[140px] text-cyan-700 dark:text-cyan-400"
+                    >
+                      <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                        <Tag className="h-3 w-3 opacity-80" />
+                        <span>{colName}</span>
+                      </span>
+                    </th>
+                  ))}
+
                   {/* Column 6: SRS Progress */}
                   <th className="py-3 px-3 min-w-[150px]">{bi("Memory Level", "Cấp độ ghi nhớ")}</th>
 
@@ -558,6 +594,31 @@ export function VocabTable({
                           <span className="text-slate-400 italic text-[11px]">—</span>
                         )}
                       </td>
+
+                      {/* Dynamic User Custom Columns */}
+                      {customColumnNames.map((colName) => {
+                        const rawVal = card.customFields?.[colName];
+                        const val =
+                          rawVal !== undefined
+                            ? rawVal
+                            : Object.entries(card.customFields || {}).find(
+                                ([k]) => k.toLowerCase() === colName.toLowerCase()
+                              )?.[1];
+                        return (
+                          <td key={`td-deck-custom-${card.id}-${colName}`} className="py-3 px-3">
+                            {val ? (
+                              <p
+                                className="text-[11px] text-slate-700 dark:text-slate-200 line-clamp-2 leading-snug max-w-[220px]"
+                                title={val}
+                              >
+                                {val}
+                              </p>
+                            ) : (
+                              <span className="text-slate-400 italic text-[11px]">—</span>
+                            )}
+                          </td>
+                        );
+                      })}
 
                       {/* SRS Progress & Review Status */}
                       <td className="py-3 px-3">
@@ -720,6 +781,22 @@ export function VocabTable({
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 italic line-clamp-2">
                         "{card.exampleEn}"
                       </p>
+                    )}
+                    {card.customFields && Object.keys(card.customFields).length > 0 && (
+                      <div className="pt-1.5 flex flex-wrap gap-1.5">
+                        {Object.entries(card.customFields).map(([k, v]) =>
+                          v ? (
+                            <span
+                              key={k}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] bg-cyan-50 dark:bg-cyan-950/50 text-cyan-800 dark:text-cyan-200 border border-cyan-200/80 dark:border-cyan-800/70 max-w-full"
+                              title={`${k}: ${v}`}
+                            >
+                              <span className="font-bold shrink-0">{k}:</span>
+                              <span className="truncate">{v}</span>
+                            </span>
+                          ) : null
+                        )}
+                      </div>
                     )}
                   </div>
                 </div>

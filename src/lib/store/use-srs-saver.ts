@@ -5,6 +5,7 @@ import { INITIAL_DECKS, DeckItem } from "@/lib/data/roadmaps";
 import { soundFX } from "@/lib/audio";
 import { getTodayString, SrsScheduleResult } from "@/lib/srs-engine";
 import { findMatchingCardIndex } from "@/lib/importer/card-matching";
+import { cleanCustomFieldsRecord } from "@/lib/importer/bulk-import-config";
 import {
   RemoteSrsProgressRecord,
   upsertCardSrsProgress,
@@ -579,6 +580,17 @@ export const useSrsSaver = create<SrsSaverState>()(
           }
         }
 
+        // Map local card customFields by ID so local custom columns aren't lost if remote DB lacks custom_fields column
+        const localCustomFieldsByCardId = new Map<string, Record<string, string>>();
+        if (canMergeLocal) {
+          for (const d of prevState.decks) {
+            for (const c of d.cards) {
+              const cleaned = cleanCustomFieldsRecord(c.customFields);
+              if (cleaned) localCustomFieldsByCardId.set(c.id, cleaned);
+            }
+          }
+        }
+
         for (const rc of remoteCards) {
           if (pendingDeleteCardSet.has(rc.id) || pendingDeleteDeckSet.has(rc.deck_id)) {
             continue;
@@ -587,6 +599,11 @@ export const useSrsSaver = create<SrsSaverState>()(
 
           const targetDeck = deckMap.get(rc.deck_id) || deckMap.get("personal-my-words");
           if (!targetDeck) continue;
+
+          const remoteCustomFields =
+            rc.custom_fields !== undefined
+              ? cleanCustomFieldsRecord(rc.custom_fields)
+              : localCustomFieldsByCardId.get(rc.id);
 
           const cardObj: CardItem = {
             id: rc.id,
@@ -599,6 +616,7 @@ export const useSrsSaver = create<SrsSaverState>()(
             exampleEn: rc.example_en || "",
             exampleVi: rc.example_vi || "",
             imageUrl: rc.image_url || undefined,
+            ...(remoteCustomFields ? { customFields: remoteCustomFields } : {}),
             srsLevel: 0,
             nextReviewDate: "",
           };
@@ -904,6 +922,14 @@ export const useSrsSaver = create<SrsSaverState>()(
             const nextExampleEn = incoming.exampleEn?.trim();
             const nextExampleVi = incoming.exampleVi?.trim();
             const nextImageUrl = incoming.imageUrl?.trim();
+            const incomingCustomFields = cleanCustomFieldsRecord(incoming.customFields);
+            const mergedCustomFields =
+              existing.customFields || incomingCustomFields
+                ? cleanCustomFieldsRecord({
+                    ...(existing.customFields || {}),
+                    ...(incomingCustomFields || {}),
+                  })
+                : undefined;
 
             return {
               ...existing,
@@ -915,6 +941,7 @@ export const useSrsSaver = create<SrsSaverState>()(
               exampleEn: nextExampleEn || existing.exampleEn,
               exampleVi: nextExampleVi || existing.exampleVi,
               imageUrl: nextImageUrl || existing.imageUrl,
+              customFields: mergedCustomFields,
               // Bảo toàn id, deckId và tiến độ học SRS của thẻ cũ
               id: existing.id,
               deckId: existing.deckId,
@@ -924,19 +951,23 @@ export const useSrsSaver = create<SrsSaverState>()(
             };
           };
 
-          const createCard = (item: Omit<CardItem, "id" | "deckId">): CardItem => ({
-            id: `card_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-            deckId,
-            ...item,
-            word: item.word.trim(),
-            meaning: item.meaning.trim(),
-            phoneticIpa: (item.phoneticIpa || "").trim(),
-            partOfSpeech: (item.partOfSpeech || "").trim(),
-            exampleEn: (item.exampleEn || "").trim(),
-            exampleVi: (item.exampleVi || "").trim(),
-            srsLevel: item.srsLevel ?? 0,
-            nextReviewDate: item.nextReviewDate || todayStr,
-          });
+          const createCard = (item: Omit<CardItem, "id" | "deckId">): CardItem => {
+            const cleanedCustom = cleanCustomFieldsRecord(item.customFields);
+            return {
+              id: `card_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+              deckId,
+              ...item,
+              word: item.word.trim(),
+              meaning: item.meaning.trim(),
+              phoneticIpa: (item.phoneticIpa || "").trim(),
+              partOfSpeech: (item.partOfSpeech || "").trim(),
+              exampleEn: (item.exampleEn || "").trim(),
+              exampleVi: (item.exampleVi || "").trim(),
+              ...(cleanedCustom ? { customFields: cleanedCustom } : { customFields: undefined }),
+              srsLevel: item.srsLevel ?? 0,
+              nextReviewDate: item.nextReviewDate || todayStr,
+            };
+          };
 
           newCardsData.forEach((item) => {
             const existingIdx = findMatchingCardIndex(existingCards, item);

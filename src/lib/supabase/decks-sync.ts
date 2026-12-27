@@ -23,6 +23,14 @@ export interface RemoteUserCard {
   example_en: string;
   example_vi: string;
   image_url: string | null;
+  custom_fields?: Record<string, string> | null;
+}
+
+let supportsCustomFieldsColumn = true;
+
+function isMissingCustomFieldsColumnError(errorMessage?: string): boolean {
+  if (!errorMessage) return false;
+  return errorMessage.toLowerCase().includes("custom_fields");
 }
 
 export interface SyncResult {
@@ -74,20 +82,44 @@ export async function fetchUserDecksAndCards(userId: string): Promise<{
     // Tải phân trang toàn bộ user_cards (không bị cắt ở mốc 1000 thẻ mặc định của PostgREST)
     const allCards: RemoteUserCard[] = [];
     for (let from = 0; ; from += PAGE_SIZE) {
-      const { data, error } = await supabase
-        .from("user_cards")
-        .select(
-          "id, deck_id, word, phonetic_ipa, meaning, part_of_speech, cefr_level, example_en, example_vi, image_url"
-        )
-        .eq("user_id", userId)
-        .order("created_at", { ascending: false })
-        .range(from, from + PAGE_SIZE - 1);
+      let rows: RemoteUserCard[] = [];
+      let queryError: { message: string } | null = null;
 
-      if (error) {
-        console.warn("user_cards not ready or failed:", error.message);
-        return { decks: [], cards: [], available: false, error: error.message };
+      if (supportsCustomFieldsColumn) {
+        const res = await supabase
+          .from("user_cards")
+          .select(
+            "id, deck_id, word, phonetic_ipa, meaning, part_of_speech, cefr_level, example_en, example_vi, image_url, custom_fields"
+          )
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false })
+          .range(from, from + PAGE_SIZE - 1);
+
+        if (res.error && isMissingCustomFieldsColumnError(res.error.message)) {
+          supportsCustomFieldsColumn = false;
+        } else {
+          rows = (res.data || []) as RemoteUserCard[];
+          queryError = res.error;
+        }
       }
-      const rows = (data || []) as RemoteUserCard[];
+
+      if (!supportsCustomFieldsColumn) {
+        const res = await supabase
+          .from("user_cards")
+          .select(
+            "id, deck_id, word, phonetic_ipa, meaning, part_of_speech, cefr_level, example_en, example_vi, image_url"
+          )
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false })
+          .range(from, from + PAGE_SIZE - 1);
+        rows = (res.data || []) as RemoteUserCard[];
+        queryError = res.error;
+      }
+
+      if (queryError) {
+        console.warn("user_cards not ready or failed:", queryError.message);
+        return { decks: [], cards: [], available: false, error: queryError.message };
+      }
       allCards.push(...rows);
       if (rows.length < PAGE_SIZE) break;
     }
@@ -213,12 +245,12 @@ export async function deleteUserDeckRemote(userId: string, deckId: string): Prom
   }
 }
 
-function toRemoteCardRow(userId: string, card: CardItem) {
+function toRemoteCardRow(userId: string, card: CardItem, includeCustomFields: boolean) {
   const safeWord = (card.word || "").trim();
   const safeMeaning = (card.meaning || "").trim();
   if (!safeWord || !safeMeaning) return null;
 
-  return {
+  const base = {
     id: card.id,
     user_id: userId,
     deck_id: card.deckId,
@@ -232,18 +264,38 @@ function toRemoteCardRow(userId: string, card: CardItem) {
     image_url: card.imageUrl?.trim() || null,
     updated_at: new Date().toISOString(),
   };
+
+  if (!includeCustomFields) return base;
+  return {
+    ...base,
+    custom_fields: card.customFields && Object.keys(card.customFields).length > 0
+      ? card.customFields
+      : {},
+  };
 }
 
 export async function upsertUserCard(userId: string, card: CardItem): Promise<SyncResult> {
   if (!userId || !card.id) return { ok: false, error: "Missing userId or card.id" };
-  const row = toRemoteCardRow(userId, card);
+  const row = toRemoteCardRow(userId, card, supportsCustomFieldsColumn);
   if (!row) return { ok: false, error: "Card word and meaning must not be empty" };
 
   try {
     const supabase = createClient();
-    const { error } = await supabase
+    let { error } = await supabase
       .from("user_cards")
       .upsert(row, { onConflict: "user_id,id" });
+
+    if (error && supportsCustomFieldsColumn && isMissingCustomFieldsColumnError(error.message)) {
+      supportsCustomFieldsColumn = false;
+      const fallbackRow = toRemoteCardRow(userId, card, false);
+      if (fallbackRow) {
+        const retry = await supabase
+          .from("user_cards")
+          .upsert(fallbackRow, { onConflict: "user_id,id" });
+        error = retry.error;
+      }
+    }
+
     if (error) {
       console.warn("Could not upsert user_cards:", error.message);
       return { ok: false, error: error.message };
@@ -265,12 +317,11 @@ export async function upsertUserCardsBatch(
   }
 
   // Lọc các thẻ hợp lệ trước để 1 thẻ lỗi (word/meaning rỗng) không làm hỏng cả batch 200 thẻ
-  const validRows: Array<NonNullable<ReturnType<typeof toRemoteCardRow>>> = [];
+  const validCards: CardItem[] = [];
   const invalidCardIds: string[] = [];
   for (const c of cards) {
-    const row = toRemoteCardRow(userId, c);
-    if (row) {
-      validRows.push(row);
+    if ((c.word || "").trim() && (c.meaning || "").trim()) {
+      validCards.push(c);
     } else if (c.id) {
       invalidCardIds.push(c.id);
     }
@@ -282,26 +333,42 @@ export async function upsertUserCardsBatch(
 
   try {
     const supabase = createClient();
-    for (let i = 0; i < validRows.length; i += WRITE_CHUNK_SIZE) {
-      const slice = validRows.slice(i, i + WRITE_CHUNK_SIZE);
-      const { error } = await supabase
+    for (let i = 0; i < validCards.length; i += WRITE_CHUNK_SIZE) {
+      const cardSlice = validCards.slice(i, i + WRITE_CHUNK_SIZE);
+      const rows = cardSlice
+        .map((c) => toRemoteCardRow(userId, c, supportsCustomFieldsColumn))
+        .filter((r): r is NonNullable<typeof r> => r !== null);
+
+      let { error } = await supabase
         .from("user_cards")
-        .upsert(slice, { onConflict: "user_id,id" });
+        .upsert(rows, { onConflict: "user_id,id" });
+
+      if (error && supportsCustomFieldsColumn && isMissingCustomFieldsColumnError(error.message)) {
+        supportsCustomFieldsColumn = false;
+        const fallbackRows = cardSlice
+          .map((c) => toRemoteCardRow(userId, c, false))
+          .filter((r): r is NonNullable<typeof r> => r !== null);
+        const retry = await supabase
+          .from("user_cards")
+          .upsert(fallbackRows, { onConflict: "user_id,id" });
+        error = retry.error;
+      }
+
       if (error) {
         console.warn("Could not batch upsert user_cards:", error.message);
         lastError = error.message;
-        failedCardIds.push(...slice.map((r) => r.id));
+        failedCardIds.push(...cardSlice.map((r) => r.id));
       } else {
-        syncedCardIds.push(...slice.map((r) => r.id));
+        syncedCardIds.push(...cardSlice.map((r) => r.id));
       }
     }
   } catch (err) {
     lastError = err instanceof Error ? err.message : "Failed to batch upsert user_cards";
     console.warn("Failed to batch upsert user_cards:", err);
     const syncedSet = new Set(syncedCardIds);
-    for (const r of validRows) {
-      if (!syncedSet.has(r.id) && !failedCardIds.includes(r.id)) {
-        failedCardIds.push(r.id);
+    for (const c of validCards) {
+      if (!syncedSet.has(c.id) && !failedCardIds.includes(c.id)) {
+        failedCardIds.push(c.id);
       }
     }
   }

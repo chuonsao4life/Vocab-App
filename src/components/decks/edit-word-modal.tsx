@@ -10,8 +10,12 @@ import {
   RotateCcw,
   Sparkles,
   BookOpen,
+  Tag,
+  Plus,
+  Trash2,
 } from "lucide-react";
 import { CardItem } from "@/lib/store/use-game-store";
+import { cleanCustomFieldsRecord } from "@/lib/importer/bulk-import-config";
 import { soundFX } from "@/lib/audio";
 import { getSrsLevelsMetadata } from "@/lib/utils";
 import { getTodayString } from "@/lib/srs-engine";
@@ -76,8 +80,28 @@ export function EditWordModal({
   const [exampleEn, setExampleEn] = React.useState("");
   const [exampleVi, setExampleVi] = React.useState("");
   const [imageUrl, setImageUrl] = React.useState("");
+  const [customFieldRows, setCustomFieldRows] = React.useState<
+    Array<{ id: string; key: string; value: string }>
+  >([]);
   const [srsLevel, setSrsLevel] = React.useState<number>(0);
   const [hasSaved, setHasSaved] = React.useState(false);
+
+  // Suggest custom column names already present on other cards in this deck
+  const deckCustomColumnNames = React.useMemo(() => {
+    const names: string[] = [];
+    const seen = new Set<string>();
+    for (const c of cardsList) {
+      if (!c.customFields) continue;
+      for (const key of Object.keys(c.customFields)) {
+        const clean = key.trim();
+        if (clean && !seen.has(clean.toLowerCase())) {
+          seen.add(clean.toLowerCase());
+          names.push(clean);
+        }
+      }
+    }
+    return names;
+  }, [cardsList]);
 
   // Sync state when currentCard changes
   React.useEffect(() => {
@@ -90,6 +114,13 @@ export function EditWordModal({
       setExampleEn(currentCard.exampleEn || "");
       setExampleVi(currentCard.exampleVi || "");
       setImageUrl(currentCard.imageUrl || "");
+      setCustomFieldRows(
+        Object.entries(currentCard.customFields || {}).map(([key, value], idx) => ({
+          id: `cf_${currentCard.id}_${idx}`,
+          key,
+          value,
+        }))
+      );
       setSrsLevel(currentCard.srsLevel ?? 0);
       setHasSaved(false);
     }
@@ -130,6 +161,14 @@ export function EditWordModal({
     e.preventDefault();
     if (!word.trim() || !meaning.trim()) return;
 
+    const rawCustomRecord: Record<string, string> = {};
+    for (const row of customFieldRows) {
+      if (row.key.trim() && row.value.trim()) {
+        rawCustomRecord[row.key.trim()] = row.value.trim();
+      }
+    }
+    const nextCustomFields = cleanCustomFieldsRecord(rawCustomRecord);
+
     onSaveCard(currentCard.id, {
       word: word.trim(),
       phoneticIpa: ipa.trim() || `/${word.trim()}/`,
@@ -139,6 +178,7 @@ export function EditWordModal({
       exampleEn: exampleEn.trim(),
       exampleVi: exampleVi.trim(),
       imageUrl: imageUrl.trim() || undefined,
+      customFields: nextCustomFields,
       srsLevel,
       // If reset to level 0, make nextReviewDate today
       nextReviewDate: srsLevel === 0 ? getTodayString() : currentCard.nextReviewDate,
@@ -338,6 +378,110 @@ export function EditWordModal({
 
           {/* Row 5.5: Word Illustration Image */}
           <WordImagePicker value={imageUrl} onChange={setImageUrl} />
+
+          {/* Row 5.8: Custom Columns / Fields */}
+          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 inline-flex items-center gap-1.5">
+                <Tag className="h-3.5 w-3.5 text-cyan-600 dark:text-cyan-400" />
+                <span>{bi("Custom Columns", "Các cột tùy chỉnh")}</span>
+              </label>
+              <button
+                type="button"
+                onClick={() =>
+                  setCustomFieldRows((prev) => [
+                    ...prev,
+                    { id: `cf_new_${Date.now()}_${prev.length}`, key: "", value: "" },
+                  ])
+                }
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-cyan-700 dark:text-cyan-300 bg-cyan-50 dark:bg-cyan-950/60 hover:bg-cyan-100 dark:hover:bg-cyan-950 border border-cyan-200 dark:border-cyan-800 transition-colors cursor-pointer"
+              >
+                <Plus className="h-3 w-3" />
+                <span>{bi("Add column", "Thêm cột")}</span>
+              </button>
+            </div>
+
+            {customFieldRows.length > 0 ? (
+              <div className="space-y-2">
+                {customFieldRows.map((row) => (
+                  <div key={row.id} className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={row.key}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setCustomFieldRows((prev) =>
+                          prev.map((r) => (r.id === row.id ? { ...r, key: val } : r))
+                        );
+                      }}
+                      placeholder={bi("Column name...", "Tên cột...")}
+                      className="w-36 sm:w-44 h-9 px-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-cyan-800 dark:text-cyan-300 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                    />
+                    <input
+                      type="text"
+                      value={row.value}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setCustomFieldRows((prev) =>
+                          prev.map((r) => (r.id === row.id ? { ...r, value: val } : r))
+                        );
+                      }}
+                      placeholder={bi("Value...", "Giá trị...")}
+                      className="flex-1 h-9 px-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCustomFieldRows((prev) => prev.filter((r) => r.id !== row.id))
+                      }
+                      className="h-9 w-9 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                      title={bi("Remove field", "Xóa cột này")}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[11px] text-slate-400">
+                {bi(
+                  "No custom columns on this card yet (e.g. Synonyms, Collocation, Note).",
+                  "Thẻ này chưa có cột tùy chỉnh nào (VD: Đồng nghĩa, Collocation, Ghi chú)."
+                )}
+              </p>
+            )}
+
+            {deckCustomColumnNames.filter(
+              (name) => !customFieldRows.some((r) => r.key.trim().toLowerCase() === name.toLowerCase())
+            ).length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <span className="text-[10px] text-slate-400">
+                  {bi("From this deck:", "Có sẵn trong bộ:")}
+                </span>
+                {deckCustomColumnNames
+                  .filter(
+                    (name) =>
+                      !customFieldRows.some((r) => r.key.trim().toLowerCase() === name.toLowerCase())
+                  )
+                  .map((name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      onClick={() =>
+                        setCustomFieldRows((prev) => [
+                          ...prev,
+                          { id: `cf_sug_${Date.now()}_${name}`, key: name, value: "" },
+                        ])
+                      }
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white dark:bg-slate-800 border border-cyan-200 dark:border-cyan-800 text-cyan-700 dark:text-cyan-300 hover:bg-cyan-50 dark:hover:bg-cyan-950/50 transition-colors cursor-pointer"
+                    >
+                      <Plus className="h-2.5 w-2.5" />
+                      <span>{name}</span>
+                    </button>
+                  ))}
+              </div>
+            )}
+          </div>
 
           {/* Row 6: SRS Leitner Level & Override */}
           <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 space-y-2.5">

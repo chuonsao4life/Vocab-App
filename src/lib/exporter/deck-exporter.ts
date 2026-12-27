@@ -203,6 +203,9 @@ export function formatDeckAsJSON(
         cefrLevel: c.cefrLevel || undefined,
         exampleEn: c.exampleEn || "",
         exampleVi: c.exampleVi || "",
+        ...(c.customFields && Object.keys(c.customFields).length > 0
+          ? { customFields: c.customFields }
+          : {}),
       };
       if (!includeSrs) return base;
       return {

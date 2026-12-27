@@ -21,11 +21,13 @@ import {
   Plus,
   Sparkles,
   EyeOff,
+  Tag,
 } from "lucide-react";
 import { CardItem } from "@/lib/store/use-game-store";
 import { findMatchingCardIndex } from "@/lib/importer/card-matching";
 import {
   BasePreviewRow,
+  BuiltInColumnField,
   BuiltInPresetType,
   DEFAULT_CUSTOM_COLUMNS,
   ImportColumnField,
@@ -35,8 +37,14 @@ import {
   VALID_PRESETS,
   areColumnStructuresEqual,
   buildDynamicPlaceholder,
+  cleanCustomFieldsRecord,
   detectColumnsFromHeaderLine,
   getActiveColumns,
+  getCustomColumnName,
+  getCustomColumnNamesFromStructure,
+  isCustomColumnField,
+  makeCustomColumnField,
+  normalizeCustomColumnName,
   parseBulkImportLines,
   sanitizeCustomColumns,
 } from "@/lib/importer/bulk-import-config";
@@ -124,6 +132,7 @@ interface EditRowDraft {
   meaning: string;
   exampleEn: string;
   exampleVi: string;
+  customFields: Record<string, string>;
 }
 
 function validatePreviewRow(
@@ -168,6 +177,10 @@ export function SmartBulkImportModal({
   );
   const [draggedColIndex, setDraggedColIndex] = React.useState<number | null>(null);
   const [dragOverColIndex, setDragOverColIndex] = React.useState<number | null>(null);
+  const [newColumnName, setNewColumnName] = React.useState<string>("");
+  const [newColumnError, setNewColumnError] = React.useState<string | null>(null);
+  const [renamingColIndex, setRenamingColIndex] = React.useState<number | null>(null);
+  const [renameColumnDraft, setRenameColumnDraft] = React.useState<string>("");
   const [delimiterType, setDelimiterType] = React.useState<DelimiterType>(
     () => savedDefaultConfig.delimiterType
   );
@@ -179,9 +192,9 @@ export function SmartBulkImportModal({
   );
   const [defaultSavedFeedback, setDefaultSavedFeedback] = React.useState<boolean>(false);
 
-  const columnFieldMeta = React.useMemo<
+  const builtInColumnMeta = React.useMemo<
     Record<
-      ImportColumnField,
+      BuiltInColumnField,
       {
         label: string;
         shortLabel: string;
@@ -254,10 +267,50 @@ export function SmartBulkImportModal({
     [bi]
   );
 
-  const customStructureSummary = React.useMemo(
-    () => customColumns.map((col) => columnFieldMeta[col].shortLabel).join(" → "),
-    [customColumns, columnFieldMeta]
+  const getColumnDisplayMeta = React.useCallback(
+    (col: ImportColumnField) => {
+      if (isCustomColumnField(col)) {
+        const customName = getCustomColumnName(col);
+        return {
+          label: customName,
+          shortLabel: customName,
+          required: false,
+          isCustom: true,
+          chipClass:
+            "bg-cyan-50 dark:bg-cyan-950/50 border-cyan-300 dark:border-cyan-700 text-cyan-900 dark:text-cyan-200",
+          badgeClass: "bg-cyan-600 text-white",
+        };
+      }
+      return {
+        ...builtInColumnMeta[col],
+        isCustom: false,
+      };
+    },
+    [builtInColumnMeta]
   );
+
+  const customStructureSummary = React.useMemo(
+    () => customColumns.map((col) => getColumnDisplayMeta(col).shortLabel).join(" → "),
+    [customColumns, getColumnDisplayMeta]
+  );
+
+  // Suggest existing custom columns already used by cards in this deck
+  const deckExistingCustomColumns = React.useMemo(() => {
+    const names: string[] = [];
+    const seen = new Set<string>();
+    for (const card of existingCards) {
+      if (!card.customFields) continue;
+      for (const key of Object.keys(card.customFields)) {
+        const clean = normalizeCustomColumnName(key);
+        const lower = clean.toLowerCase();
+        if (clean && !seen.has(lower)) {
+          seen.add(lower);
+          names.push(clean);
+        }
+      }
+    }
+    return names;
+  }, [existingCards]);
 
   const presetOptions: DropdownOption[] = React.useMemo(
     () => [
@@ -324,13 +377,89 @@ export function SmartBulkImportModal({
 
   const handleAddCustomColumn = (field: ImportColumnField) => {
     setCustomColumns((prev) => {
-      if (field !== "ignore" && prev.includes(field)) return prev;
+      if (field === "ignore") return [...prev, field];
+      if (isCustomColumnField(field)) {
+        const lower = getCustomColumnName(field).toLowerCase();
+        const exists = prev.some(
+          (c) => isCustomColumnField(c) && getCustomColumnName(c).toLowerCase() === lower
+        );
+        if (exists) return prev;
+        return [...prev, field];
+      }
+      if (prev.includes(field)) return prev;
       return [...prev, field];
     });
+    setNewColumnError(null);
+    setHasCustomizedColumns(true);
+  };
+
+  const handleCreateNamedColumn = (rawName?: string) => {
+    const clean = normalizeCustomColumnName(rawName ?? newColumnName);
+    if (!clean) {
+      setNewColumnError(bi("Please enter a column name.", "Vui lòng nhập tên cột mới."));
+      return;
+    }
+
+    const lower = clean.toLowerCase();
+    const alreadyExists = customColumns.some(
+      (c) => isCustomColumnField(c) && getCustomColumnName(c).toLowerCase() === lower
+    );
+    if (alreadyExists) {
+      setNewColumnError(
+        bi(`Column "${clean}" is already in the list.`, `Cột "${clean}" đã có trong danh sách.`)
+      );
+      return;
+    }
+
+    const nextField = makeCustomColumnField(clean);
+    if (!nextField) return;
+
+    setCustomColumns((prev) => [...prev, nextField]);
+    setNewColumnName("");
+    setNewColumnError(null);
+    setHasCustomizedColumns(true);
+  };
+
+  const handleStartRenameColumn = (index: number, currentField: ImportColumnField) => {
+    if (!isCustomColumnField(currentField)) return;
+    setRenamingColIndex(index);
+    setRenameColumnDraft(getCustomColumnName(currentField));
+    setNewColumnError(null);
+  };
+
+  const handleCommitRenameColumn = () => {
+    if (renamingColIndex === null) return;
+    const clean = normalizeCustomColumnName(renameColumnDraft);
+    const targetIdx = renamingColIndex;
+    setRenamingColIndex(null);
+    setRenameColumnDraft("");
+
+    if (!clean) return;
+    const lower = clean.toLowerCase();
+    const duplicate = customColumns.some(
+      (c, idx) =>
+        idx !== targetIdx &&
+        isCustomColumnField(c) &&
+        getCustomColumnName(c).toLowerCase() === lower
+    );
+    if (duplicate) {
+      setNewColumnError(
+        bi(`Column "${clean}" already exists.`, `Tên cột "${clean}" bị trùng với cột khác.`)
+      );
+      return;
+    }
+
+    const renamedField = makeCustomColumnField(clean);
+    if (!renamedField) return;
+    setCustomColumns((prev) => prev.map((c, idx) => (idx === targetIdx ? renamedField : c)));
     setHasCustomizedColumns(true);
   };
 
   const handleRemoveCustomColumn = (index: number) => {
+    if (renamingColIndex === index) {
+      setRenamingColIndex(null);
+      setRenameColumnDraft("");
+    }
     setCustomColumns((prev) => {
       if (prev.length <= 1) return prev;
       return prev.filter((_, idx) => idx !== index);
@@ -509,11 +638,33 @@ export function SmartBulkImportModal({
   const showExampleViCol =
     activeColumns.includes("exampleVi") || draftRows.some((r) => Boolean(r.exampleVi));
 
+  const activeCustomFieldNames = React.useMemo(() => {
+    const names = getCustomColumnNamesFromStructure(activeColumns);
+    const seen = new Set(names.map((n) => n.toLowerCase()));
+    for (const row of draftRows) {
+      for (const [k, v] of Object.entries(row.customFields || {})) {
+        if (!v) continue;
+        const lower = k.toLowerCase();
+        if (!seen.has(lower)) {
+          seen.add(lower);
+          names.push(k);
+        }
+      }
+    }
+    return names;
+  }, [activeColumns, draftRows]);
+
   const customMissingWord = preset === "custom" && !customColumns.includes("word");
   const customMissingMeaning = preset === "custom" && !customColumns.includes("meaning");
   const availableFieldsToAdd = UNIQUE_DATA_FIELDS.filter(
     (field) => !customColumns.includes(field)
   );
+  const availableDeckCustomColumns = React.useMemo(() => {
+    const activeCustomLower = new Set(
+      getCustomColumnNamesFromStructure(customColumns).map((n) => n.toLowerCase())
+    );
+    return deckExistingCustomColumns.filter((name) => !activeCustomLower.has(name.toLowerCase()));
+  }, [deckExistingCustomColumns, customColumns]);
 
   const handleStartEdit = (row: ParsedPreviewRow) => {
     setEditingRowId(row.rowId);
@@ -525,6 +676,7 @@ export function SmartBulkImportModal({
       meaning: row.meaning,
       exampleEn: row.exampleEn,
       exampleVi: row.exampleVi,
+      customFields: { ...(row.customFields || {}) },
     });
   };
 
@@ -535,6 +687,10 @@ export function SmartBulkImportModal({
 
   const handleSaveEdit = () => {
     if (!editingRowId || !editDraft) return;
+    const trimmedCustomFields: Record<string, string> = {};
+    for (const [k, v] of Object.entries(editDraft.customFields || {})) {
+      trimmedCustomFields[k] = v.trim();
+    }
     setDraftRows((prev) =>
       prev.map((row) =>
         row.rowId === editingRowId
@@ -547,6 +703,7 @@ export function SmartBulkImportModal({
               meaning: editDraft.meaning.trim(),
               exampleEn: editDraft.exampleEn.trim(),
               exampleVi: editDraft.exampleVi.trim(),
+              customFields: trimmedCustomFields,
             }
           : row
       )
@@ -596,6 +753,10 @@ export function SmartBulkImportModal({
     // Tự động áp dụng dòng đang sửa dở nếu người dùng bấm Import luôn
     let effectiveRows = parsedRows;
     if (editingRowId && editDraft) {
+      const trimmedCustomFields: Record<string, string> = {};
+      for (const [k, v] of Object.entries(editDraft.customFields || {})) {
+        trimmedCustomFields[k] = v.trim();
+      }
       const updatedDrafts = draftRows.map((row) =>
         row.rowId === editingRowId
           ? {
@@ -607,6 +768,7 @@ export function SmartBulkImportModal({
               meaning: editDraft.meaning.trim(),
               exampleEn: editDraft.exampleEn.trim(),
               exampleVi: editDraft.exampleVi.trim(),
+              customFields: trimmedCustomFields,
             }
           : row
       );
@@ -622,17 +784,21 @@ export function SmartBulkImportModal({
     const finalValidRows = effectiveRows.filter((r) => r.isValid);
     if (finalValidRows.length === 0) return;
 
-    const cardsPayload = finalValidRows.map((r) => ({
-      word: r.word,
-      phoneticIpa: r.phoneticIpa || "",
-      meaning: r.meaning,
-      partOfSpeech: r.partOfSpeech || "",
-      ...(r.cefrLevel?.trim() ? { cefrLevel: r.cefrLevel.trim() } : {}),
-      exampleEn: r.exampleEn || "",
-      exampleVi: r.exampleVi || "",
-      srsLevel: 0,
-      nextReviewDate: new Date().toISOString().split("T")[0],
-    }));
+    const cardsPayload = finalValidRows.map((r) => {
+      const cleanedCustomFields = cleanCustomFieldsRecord(r.customFields);
+      return {
+        word: r.word,
+        phoneticIpa: r.phoneticIpa || "",
+        meaning: r.meaning,
+        partOfSpeech: r.partOfSpeech || "",
+        ...(r.cefrLevel?.trim() ? { cefrLevel: r.cefrLevel.trim() } : {}),
+        exampleEn: r.exampleEn || "",
+        exampleVi: r.exampleVi || "",
+        ...(cleanedCustomFields ? { customFields: cleanedCustomFields } : {}),
+        srsLevel: 0,
+        nextReviewDate: new Date().toISOString().split("T")[0],
+      };
+    });
 
     const result = onImport(cardsPayload, duplicateMode);
     const summaryParts: string[] = [];
@@ -787,16 +953,18 @@ export function SmartBulkImportModal({
               {/* Ordered Draggable Column Pills */}
               <div className="flex flex-wrap items-center gap-1.5">
                 {customColumns.map((col, idx) => {
-                  const meta = columnFieldMeta[col];
+                  const meta = getColumnDisplayMeta(col);
                   const isDragged = draggedColIndex === idx;
                   const isDragTarget =
                     dragOverColIndex === idx && draggedColIndex !== null && draggedColIndex !== idx;
+                  const isRenamingThis = renamingColIndex === idx;
 
                   return (
                     <React.Fragment key={`${col}-${idx}`}>
                       <div
-                        draggable
+                        draggable={!isRenamingThis}
                         onDragStart={(e) => {
+                          if (isRenamingThis) return;
                           setDraggedColIndex(idx);
                           e.dataTransfer.effectAllowed = "move";
                           e.dataTransfer.setData("text/plain", String(idx));
@@ -844,17 +1012,63 @@ export function SmartBulkImportModal({
                         >
                           {idx + 1}
                         </span>
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                          {col === "ignore" && <EyeOff className="h-3 w-3 opacity-70" />}
-                          <span>{meta.label}</span>
-                          {meta.required && (
-                            <span className="text-rose-500 font-bold" title={bi("Required", "Bắt buộc")}>
-                              *
-                            </span>
-                          )}
-                        </span>
+
+                        {isRenamingThis ? (
+                          <input
+                            type="text"
+                            autoFocus
+                            value={renameColumnDraft}
+                            onChange={(e) => setRenameColumnDraft(e.target.value)}
+                            onBlur={handleCommitRenameColumn}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                handleCommitRenameColumn();
+                              } else if (e.key === "Escape") {
+                                e.preventDefault();
+                                setRenamingColIndex(null);
+                                setRenameColumnDraft("");
+                              }
+                            }}
+                            className="w-28 h-5 px-1.5 rounded bg-white dark:bg-slate-900 border border-cyan-400 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none"
+                          />
+                        ) : (
+                          <span
+                            onDoubleClick={() => {
+                              if (meta.isCustom) handleStartRenameColumn(idx, col);
+                            }}
+                            className={`inline-flex items-center gap-1 whitespace-nowrap ${
+                              meta.isCustom ? "cursor-text" : ""
+                            }`}
+                            title={
+                              meta.isCustom
+                                ? bi("Custom column (double-click to rename)", "Cột tự tạo (nhấp đúp để đổi tên)")
+                                : undefined
+                            }
+                          >
+                            {col === "ignore" && <EyeOff className="h-3 w-3 opacity-70" />}
+                            {meta.isCustom && <Tag className="h-3 w-3 opacity-80" />}
+                            <span>{meta.label}</span>
+                            {meta.required && (
+                              <span className="text-rose-500 font-bold" title={bi("Required", "Bắt buộc")}>
+                                *
+                              </span>
+                            )}
+                          </span>
+                        )}
 
                         <div className="inline-flex items-center gap-0.5 ml-0.5 pl-1 border-l border-current/15">
+                          {meta.isCustom && !isRenamingThis && (
+                            <button
+                              type="button"
+                              onClick={() => handleStartRenameColumn(idx, col)}
+                              className="h-5 w-5 rounded-md hover:bg-black/10 dark:hover:bg-white/10 inline-flex items-center justify-center transition-colors cursor-pointer"
+                              title={bi("Rename column", "Đổi tên cột")}
+                              aria-label={bi("Rename column", "Đổi tên cột")}
+                            >
+                              <Edit2 className="h-2.5 w-2.5" />
+                            </button>
+                          )}
                           <button
                             type="button"
                             disabled={idx === 0}
@@ -896,45 +1110,103 @@ export function SmartBulkImportModal({
                 })}
               </div>
 
-              {/* Add Column Palette */}
-              <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800/90">
-                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mr-0.5">
-                  {bi("Add column:", "Thêm cột:")}
-                </span>
+              {/* Create Arbitrary New Column Row */}
+              <div className="pt-2 border-t border-slate-100 dark:border-slate-800/90 space-y-2">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                  <div className="relative flex-1">
+                    <Tag className="h-3.5 w-3.5 text-cyan-600 dark:text-cyan-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={newColumnName}
+                      onChange={(e) => {
+                        setNewColumnName(e.target.value);
+                        if (newColumnError) setNewColumnError(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleCreateNamedColumn();
+                        }
+                      }}
+                      placeholder={bi(
+                        "Create any new column (e.g. Synonyms, Collocation, Note, Topic...)",
+                        "Nhập tên cột mới tùy ý (VD: Đồng nghĩa, Collocation, Mẹo nhớ, Ghi chú...)"
+                      )}
+                      className="w-full h-8 pl-8 pr-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-500/60 focus:border-cyan-400"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleCreateNamedColumn()}
+                    disabled={!newColumnName.trim()}
+                    className="h-8 px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1 bg-cyan-600 hover:bg-cyan-700 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>{bi("Add new column", "Thêm cột mới")}</span>
+                  </button>
+                </div>
 
-                {availableFieldsToAdd.map((field) => {
-                  const meta = columnFieldMeta[field];
-                  const isMissingRequired = Boolean(meta.required);
-                  return (
+                {newColumnError && (
+                  <div className="text-[11px] font-medium text-rose-600 dark:text-rose-400 flex items-center gap-1">
+                    <AlertCircle className="h-3 w-3 flex-shrink-0" />
+                    <span>{newColumnError}</span>
+                  </div>
+                )}
+
+                {/* Quick-add Built-in, Deck Existing Custom & Skip Columns */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mr-0.5">
+                    {bi("Quick add:", "Thêm nhanh:")}
+                  </span>
+
+                  {availableFieldsToAdd.map((field) => {
+                    const meta = builtInColumnMeta[field];
+                    const isMissingRequired = Boolean(meta.required);
+                    return (
+                      <button
+                        key={field}
+                        type="button"
+                        onClick={() => handleAddCustomColumn(field)}
+                        className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                          isMissingRequired
+                            ? "bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-700 hover:bg-rose-100 dark:hover:bg-rose-950"
+                            : "bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30"
+                        }`}
+                      >
+                        <Plus className="h-3 w-3" />
+                        <span>{meta.label}</span>
+                        {meta.required && <span className="text-rose-500">*</span>}
+                      </button>
+                    );
+                  })}
+
+                  {availableDeckCustomColumns.map((colName) => (
                     <button
-                      key={field}
+                      key={`deck-col-${colName}`}
                       type="button"
-                      onClick={() => handleAddCustomColumn(field)}
-                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
-                        isMissingRequired
-                          ? "bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-700 hover:bg-rose-100 dark:hover:bg-rose-950"
-                          : "bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30"
-                      }`}
+                      onClick={() => handleCreateNamedColumn(colName)}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border border-cyan-200 dark:border-cyan-800 bg-cyan-50/60 dark:bg-cyan-950/30 text-cyan-800 dark:text-cyan-300 hover:bg-cyan-100/70 dark:hover:bg-cyan-950/60 transition-colors cursor-pointer"
+                      title={bi("Custom column already used in this deck", "Cột tùy chỉnh đã có trong bộ thẻ này")}
                     >
                       <Plus className="h-3 w-3" />
-                      <span>{meta.label}</span>
-                      {meta.required && <span className="text-rose-500">*</span>}
+                      <Tag className="h-2.5 w-2.5 opacity-80" />
+                      <span>{colName}</span>
                     </button>
-                  );
-                })}
+                  ))}
 
-                <button
-                  type="button"
-                  onClick={() => handleAddCustomColumn("ignore")}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border border-dashed border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 bg-slate-50/70 dark:bg-slate-900/50 hover:border-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                  title={bi(
-                    "Ignore an extra column (e.g. row number, tag, or date)",
-                    "Bỏ qua một cột thừa trong dữ liệu (ví dụ: STT, ghi chú, ngày tháng)"
-                  )}
-                >
-                  <Plus className="h-3 w-3" />
-                  <span>{bi("Skip column", "Bỏ qua cột")}</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAddCustomColumn("ignore")}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border border-dashed border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 bg-slate-50/70 dark:bg-slate-900/50 hover:border-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                    title={bi(
+                      "Ignore an extra column (e.g. row number, tag, or date)",
+                      "Bỏ qua một cột thừa trong dữ liệu (ví dụ: STT, ghi chú, ngày tháng)"
+                    )}
+                  >
+                    <Plus className="h-3 w-3" />
+                    <span>{bi("Skip column", "Bỏ qua cột")}</span>
+                  </button>
+                </div>
               </div>
 
               {(customMissingWord || customMissingMeaning) && (
@@ -1130,6 +1402,17 @@ export function SmartBulkImportModal({
                     {showExampleViCol && (
                       <th className="py-2.5 px-4 whitespace-nowrap min-w-[180px]">{bi("Example (VI)", "Dịch ví dụ")}</th>
                     )}
+                    {activeCustomFieldNames.map((colName) => (
+                      <th
+                        key={`th-custom-${colName}`}
+                        className="py-2.5 px-3 whitespace-nowrap min-w-[140px] text-cyan-700 dark:text-cyan-300"
+                      >
+                        <span className="inline-flex items-center gap-1">
+                          <Tag className="h-3 w-3 opacity-80" />
+                          <span>{colName}</span>
+                        </span>
+                      </th>
+                    ))}
                     <th className="sticky right-0 z-30 py-2.5 px-3 w-20 text-right whitespace-nowrap bg-slate-50 dark:bg-slate-900 border-l border-slate-200/80 dark:border-slate-800 shadow-[-6px_0_12px_-6px_rgba(15,23,42,0.12)]">
                       {bi("Actions", "Thao tác")}
                     </th>
@@ -1372,6 +1655,45 @@ export function SmartBulkImportModal({
                             )}
                           </td>
                         )}
+
+                        {/* Các cột tùy chỉnh do người dùng tự tạo */}
+                        {activeCustomFieldNames.map((colName) => {
+                          const cellVal = row.customFields?.[colName] || "";
+                          return (
+                            <td
+                              key={`td-custom-${row.rowId}-${colName}`}
+                              className="py-2 px-3 text-slate-700 dark:text-slate-200 text-[11px] whitespace-nowrap"
+                            >
+                              {isEditing ? (
+                                <input
+                                  type="text"
+                                  value={editDraft.customFields?.[colName] ?? ""}
+                                  onChange={(e) => {
+                                    const nextVal = e.target.value;
+                                    setEditDraft((prev) =>
+                                      prev
+                                        ? {
+                                            ...prev,
+                                            customFields: {
+                                              ...(prev.customFields || {}),
+                                              [colName]: nextVal,
+                                            },
+                                          }
+                                        : prev
+                                    );
+                                  }}
+                                  onKeyDown={handleEditKeyDown}
+                                  placeholder={`${colName}...`}
+                                  className="w-full min-w-[120px] h-7 px-2 rounded-lg bg-white dark:bg-slate-900 border border-cyan-300 dark:border-cyan-700 text-[11px] text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                                />
+                              ) : (
+                                <div className="truncate max-w-[200px]" title={cellVal || undefined}>
+                                  {cellVal || <span className="text-slate-400 font-mono">—</span>}
+                                </div>
+                              )}
+                            </td>
+                          );
+                        })}
 
                         {/* Thao tác Sửa / Xóa (Sticky bên phải) */}
                         <td

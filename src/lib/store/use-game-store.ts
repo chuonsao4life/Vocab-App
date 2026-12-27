@@ -17,6 +17,7 @@ export interface CardItem {
   exampleEn?: string;
   exampleVi?: string;
   imageUrl?: string;
+  customFields?: Record<string, string>;
   srsLevel: number;
   lastReviewedAt?: string;
   nextReviewDate: string;

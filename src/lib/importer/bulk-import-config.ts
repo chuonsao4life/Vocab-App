@@ -1,6 +1,6 @@
 import { stripHtmlTags } from "@/lib/importer/anki-excel-importer";
 
-export type ImportColumnField =
+export type BuiltInColumnField =
   | "word"
   | "meaning"
   | "phoneticIpa"
@@ -9,6 +9,9 @@ export type ImportColumnField =
   | "exampleEn"
   | "exampleVi"
   | "ignore";
+
+export type CustomColumnField = `custom:${string}`;
+export type ImportColumnField = BuiltInColumnField | CustomColumnField;
 
 export type BuiltInPresetType =
   | "basic"
@@ -29,9 +32,12 @@ export interface BasePreviewRow {
   cefrLevel: string;
   exampleEn: string;
   exampleVi: string;
+  customFields: Record<string, string>;
 }
 
-export const ALL_IMPORT_COLUMN_FIELDS: readonly ImportColumnField[] = [
+export const CUSTOM_COLUMN_PREFIX = "custom:";
+
+export const ALL_BUILTIN_COLUMN_FIELDS: readonly BuiltInColumnField[] = [
   "word",
   "meaning",
   "phoneticIpa",
@@ -42,7 +48,7 @@ export const ALL_IMPORT_COLUMN_FIELDS: readonly ImportColumnField[] = [
   "ignore",
 ] as const;
 
-export const UNIQUE_DATA_FIELDS: readonly Exclude<ImportColumnField, "ignore">[] = [
+export const UNIQUE_DATA_FIELDS: readonly Exclude<BuiltInColumnField, "ignore">[] = [
   "word",
   "meaning",
   "phoneticIpa",
@@ -52,7 +58,7 @@ export const UNIQUE_DATA_FIELDS: readonly Exclude<ImportColumnField, "ignore">[]
   "exampleVi",
 ] as const;
 
-export const PRESET_COLUMN_MAPS: Record<BuiltInPresetType, ImportColumnField[]> = {
+export const PRESET_COLUMN_MAPS: Record<BuiltInPresetType, BuiltInColumnField[]> = {
   basic: ["word", "meaning"],
   standard: ["word", "phoneticIpa", "meaning"],
   pos_meaning: ["word", "partOfSpeech", "meaning"],
@@ -77,15 +83,39 @@ export const VALID_PRESETS: PresetType[] = [
   "custom",
 ];
 
-const VALID_FIELD_SET = new Set<string>(ALL_IMPORT_COLUMN_FIELDS);
+const VALID_BUILTIN_FIELD_SET = new Set<string>(ALL_BUILTIN_COLUMN_FIELDS);
+
+export function normalizeCustomColumnName(name: string): string {
+  return name.trim().replace(/\s+/g, " ").slice(0, 48);
+}
+
+export function isBuiltInColumnField(value: unknown): value is BuiltInColumnField {
+  return typeof value === "string" && VALID_BUILTIN_FIELD_SET.has(value);
+}
+
+export function isCustomColumnField(value: unknown): value is CustomColumnField {
+  if (typeof value !== "string" || !value.startsWith(CUSTOM_COLUMN_PREFIX)) return false;
+  return normalizeCustomColumnName(value.slice(CUSTOM_COLUMN_PREFIX.length)).length > 0;
+}
+
+export function getCustomColumnName(field: CustomColumnField): string {
+  return normalizeCustomColumnName(field.slice(CUSTOM_COLUMN_PREFIX.length));
+}
+
+export function makeCustomColumnField(name: string): CustomColumnField | null {
+  const clean = normalizeCustomColumnName(name);
+  if (!clean) return null;
+  return `${CUSTOM_COLUMN_PREFIX}${clean}`;
+}
 
 export function isImportColumnField(value: unknown): value is ImportColumnField {
-  return typeof value === "string" && VALID_FIELD_SET.has(value);
+  return isBuiltInColumnField(value) || isCustomColumnField(value);
 }
 
 /**
  * Validate and sanitize a custom column list (e.g. loaded from localStorage).
- * Non-"ignore" fields are deduplicated (keeping their first occurrence).
+ * Non-"ignore" built-in fields are deduplicated, and custom column names are deduplicated
+ * case-insensitively while preserving order. Multiple "ignore" slots are allowed.
  */
 export function sanitizeCustomColumns(
   input: unknown,
@@ -94,16 +124,25 @@ export function sanitizeCustomColumns(
   if (!Array.isArray(input) || input.length === 0) {
     return [...fallback];
   }
-  const seenUnique = new Set<string>();
+  const seenBuiltIns = new Set<string>();
+  const seenCustomNames = new Set<string>();
   const sanitized: ImportColumnField[] = [];
 
   for (const item of input) {
-    if (!isImportColumnField(item)) continue;
-    if (item === "ignore") {
-      sanitized.push(item);
-    } else if (!seenUnique.has(item)) {
-      seenUnique.add(item);
-      sanitized.push(item);
+    if (isBuiltInColumnField(item)) {
+      if (item === "ignore") {
+        sanitized.push(item);
+      } else if (!seenBuiltIns.has(item)) {
+        seenBuiltIns.add(item);
+        sanitized.push(item);
+      }
+    } else if (isCustomColumnField(item)) {
+      const cleanName = getCustomColumnName(item);
+      const lowerKey = cleanName.toLowerCase();
+      if (!seenCustomNames.has(lowerKey)) {
+        seenCustomNames.add(lowerKey);
+        sanitized.push(`${CUSTOM_COLUMN_PREFIX}${cleanName}`);
+      }
     }
   }
 
@@ -131,7 +170,40 @@ export function getActiveColumns(
   return PRESET_COLUMN_MAPS[preset];
 }
 
-const HEADER_KEYWORD_TO_FIELD: Record<string, ImportColumnField> = {
+export function getCustomColumnNamesFromStructure(
+  columns: readonly ImportColumnField[]
+): string[] {
+  const names: string[] = [];
+  const seen = new Set<string>();
+  for (const col of columns) {
+    if (isCustomColumnField(col)) {
+      const name = getCustomColumnName(col);
+      const key = name.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        names.push(name);
+      }
+    }
+  }
+  return names;
+}
+
+export function cleanCustomFieldsRecord(
+  record?: Record<string, string> | null
+): Record<string, string> | undefined {
+  if (!record || typeof record !== "object") return undefined;
+  const cleaned: Record<string, string> = {};
+  for (const [rawKey, rawVal] of Object.entries(record)) {
+    const key = normalizeCustomColumnName(rawKey);
+    const val = typeof rawVal === "string" ? rawVal.trim() : "";
+    if (key && val) {
+      cleaned[key] = val;
+    }
+  }
+  return Object.keys(cleaned).length > 0 ? cleaned : undefined;
+}
+
+const HEADER_KEYWORD_TO_BUILTIN: Record<string, BuiltInColumnField> = {
   // Word
   word: "word",
   words: "word",
@@ -216,7 +288,7 @@ const HEADER_KEYWORD_TO_FIELD: Record<string, ImportColumnField> = {
   "ví dụ vi": "exampleVi",
   "ví dụ tiếng việt": "exampleVi",
 
-  // Ignorable metadata columns
+  // Pure index/numbering columns default to ignore
   stt: "ignore",
   "#": "ignore",
   no: "ignore",
@@ -225,14 +297,6 @@ const HEADER_KEYWORD_TO_FIELD: Record<string, ImportColumnField> = {
   index: "ignore",
   num: "ignore",
   number: "ignore",
-  tag: "ignore",
-  tags: "ignore",
-  note: "ignore",
-  notes: "ignore",
-  "ghi chú": "ignore",
-  date: "ignore",
-  topic: "ignore",
-  "chủ đề": "ignore",
 };
 
 function normalizeHeaderCell(cell: string): string {
@@ -260,13 +324,19 @@ export function splitDelimitedLine(rawLine: string, delimiter: string): string[]
 /**
  * Returns true if the first non-empty line appears to be a column header row.
  */
-export function isLikelyHeaderRow(rawParts: string[]): boolean {
+export function isLikelyHeaderRow(
+  rawParts: string[],
+  customColumnNames: readonly string[] = []
+): boolean {
   if (rawParts.length === 0) return false;
 
+  const customNameSet = new Set(customColumnNames.map((n) => n.toLowerCase()));
   let recognizedCount = 0;
+
   for (const part of rawParts) {
     const key = normalizeHeaderCell(part);
-    if (key && HEADER_KEYWORD_TO_FIELD[key] !== undefined) {
+    if (!key) continue;
+    if (HEADER_KEYWORD_TO_BUILTIN[key] !== undefined || customNameSet.has(key)) {
       recognizedCount++;
     }
   }
@@ -290,7 +360,8 @@ export function isLikelyHeaderRow(rawParts: string[]): boolean {
 
 /**
  * Attempts to infer a custom column structure from the first non-empty line
- * when it looks like a header row (e.g. "STT | Word | CEFR | Meaning | Example").
+ * when it looks like a header row (e.g. "STT | Word | Meaning | Synonyms | Note").
+ * Unknown non-empty headers are automatically promoted to user custom columns (`custom:<Header>`).
  */
 export function detectColumnsFromHeaderLine(
   rawText: string,
@@ -304,36 +375,47 @@ export function detectColumnsFromHeaderLine(
   const rawParts = splitDelimitedLine(firstNonEmpty, delimiter);
   if (rawParts.length < 2) return null;
 
-  let recognizedCount = 0;
-  const seenUnique = new Set<string>();
+  let recognizedBuiltInCount = 0;
+  let recognizedCoreDataCount = 0;
+  const seenBuiltIn = new Set<string>();
+  const seenCustom = new Set<string>();
   const detected: ImportColumnField[] = [];
 
   for (const part of rawParts) {
     const key = normalizeHeaderCell(part);
-    const mapped = key ? HEADER_KEYWORD_TO_FIELD[key] : undefined;
+    const mapped = key ? HEADER_KEYWORD_TO_BUILTIN[key] : undefined;
     if (mapped) {
-      recognizedCount++;
+      recognizedBuiltInCount++;
+      if (mapped !== "ignore") recognizedCoreDataCount++;
+
       if (mapped === "ignore") {
         detected.push("ignore");
-      } else if (!seenUnique.has(mapped)) {
-        seenUnique.add(mapped);
+      } else if (!seenBuiltIn.has(mapped)) {
+        seenBuiltIn.add(mapped);
         detected.push(mapped);
       } else {
         detected.push("ignore");
       }
     } else {
-      detected.push("ignore");
+      const cleanName = normalizeCustomColumnName(part);
+      const customField = cleanName ? makeCustomColumnField(cleanName) : null;
+      if (customField && !seenCustom.has(cleanName.toLowerCase())) {
+        seenCustom.add(cleanName.toLowerCase());
+        detected.push(customField);
+      } else {
+        detected.push("ignore");
+      }
     }
   }
 
-  // Require at least 2 recognized headers and at least one core data field
-  if (recognizedCount < 2) return null;
-  if (!detected.some((col) => col !== "ignore")) return null;
+  // Require at least 2 recognized built-in header keywords (and at least 1 core data field)
+  // so regular vocabulary data lines are never mistaken for headers.
+  if (recognizedBuiltInCount < 2 || recognizedCoreDataCount < 1) return null;
 
   return detected;
 }
 
-const SAMPLE_ROWS: Array<Record<ImportColumnField, string>> = [
+const SAMPLE_ROWS: Array<Record<BuiltInColumnField, string>> = [
   {
     word: "resilient",
     phoneticIpa: "/rɪˈzɪl.jənt/",
@@ -372,8 +454,15 @@ export function buildDynamicPlaceholder(
   }
 
   const effectiveCols = columns.length > 0 ? columns : DEFAULT_CUSTOM_COLUMNS;
-  return SAMPLE_ROWS.map((sample) =>
-    effectiveCols.map((col) => sample[col]).join(delimiter)
+  return SAMPLE_ROWS.map((sample, rowIdx) =>
+    effectiveCols
+      .map((col) => {
+        if (isCustomColumnField(col)) {
+          return `${getCustomColumnName(col)} ${rowIdx + 1}`;
+        }
+        return sample[col];
+      })
+      .join(delimiter)
   ).join("\n");
 }
 
@@ -390,6 +479,7 @@ export function parseBulkImportLines(
   if (!rawText.trim()) return [];
 
   const effectiveColumns = columns.length > 0 ? columns : DEFAULT_CUSTOM_COLUMNS;
+  const customColumnNames = getCustomColumnNamesFromStructure(effectiveColumns);
   const lines = rawText.split(/\r?\n/);
   const results: BasePreviewRow[] = [];
   let lineIdx = 0;
@@ -400,7 +490,7 @@ export function parseBulkImportLines(
 
     const rawParts = splitDelimitedLine(rawLine, delimiter);
 
-    if (lineIdx === 1 && isLikelyHeaderRow(rawParts)) {
+    if (lineIdx === 1 && isLikelyHeaderRow(rawParts, customColumnNames)) {
       continue;
     }
 
@@ -412,6 +502,7 @@ export function parseBulkImportLines(
       cefrLevel: "",
       exampleEn: "",
       exampleVi: "",
+      customFields: {},
     };
 
     const lastColIdx = effectiveColumns.length - 1;
@@ -432,7 +523,12 @@ export function parseBulkImportLines(
         }
       }
 
-      rowData[field] = value;
+      if (isCustomColumnField(field)) {
+        const colName = getCustomColumnName(field);
+        rowData.customFields[colName] = value;
+      } else {
+        rowData[field] = value;
+      }
     }
 
     results.push({
