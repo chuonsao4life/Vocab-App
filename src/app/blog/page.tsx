@@ -320,7 +320,7 @@ export default function BlogListPage() {
               key={idx}
               className="rounded-3xl bg-white dark:bg-[#121826] border border-slate-200/80 dark:border-slate-800 overflow-hidden animate-pulse"
             >
-              <div className="aspect-[16/9] bg-slate-200/70 dark:bg-slate-800" />
+              <div className="aspect-[4/3] bg-slate-200/70 dark:bg-slate-800" />
               <div className="p-5 space-y-3">
                 <div className="h-4 w-3/4 rounded bg-slate-200 dark:bg-slate-800" />
                 <div className="h-3 w-full rounded bg-slate-100 dark:bg-slate-800/70" />

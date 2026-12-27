@@ -42,7 +42,7 @@ interface BlogEditorProps {
   initialPost?: BlogPost;
 }
 
-const MAX_COVER_DIMENSION = 1280;
+const MAX_COVER_DIMENSION = 1600;
 const MAX_COVER_INPUT_BYTES = 10 * 1024 * 1024;
 
 const SUGGESTED_TAGS = ["IELTS", "Giao tiếp", "Business", "Daily Life", "Academic", "Phrasal Verbs"];
@@ -75,18 +75,18 @@ async function compressCoverImage(
 
     let mimeType = "image/webp";
     let ext = "webp";
-    let dataUrl = canvas.toDataURL(mimeType, 0.84);
+    let dataUrl = canvas.toDataURL(mimeType, 0.88);
     if (!dataUrl.startsWith("data:image/webp")) {
       mimeType = "image/jpeg";
       ext = "jpg";
-      dataUrl = canvas.toDataURL(mimeType, 0.85);
+      dataUrl = canvas.toDataURL(mimeType, 0.9);
     }
 
     const blob = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob(
         (res) => (res ? resolve(res) : reject(new Error("Failed to compress image."))),
         mimeType,
-        0.84
+        0.88
       );
     });
 
@@ -704,12 +704,12 @@ export function BlogEditor({ mode, initialPost }: BlogEditorProps) {
             </div>
 
             {coverImageUrl ? (
-              <div className="relative aspect-[16/9] w-full rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 group">
+              <div className="relative w-full rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/80 p-2.5 flex justify-center group">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={coverImageUrl}
                   alt="Cover preview"
-                  className="h-full w-full object-cover"
+                  className="w-auto max-w-full max-h-[420px] h-auto object-contain rounded-xl"
                 />
                 <button
                   type="button"

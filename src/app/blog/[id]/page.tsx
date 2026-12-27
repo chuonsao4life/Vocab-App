@@ -18,6 +18,8 @@ import {
   Tag,
   Trash2,
   Volume2,
+  X,
+  ZoomIn,
 } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useSrsSaver } from "@/lib/store/use-srs-saver";
@@ -72,6 +74,7 @@ export default function BlogDetailPage() {
   const [liking, setLiking] = React.useState(false);
   const [copiedLink, setCopiedLink] = React.useState(false);
   const [showCloneModal, setShowCloneModal] = React.useState(false);
+  const [showImageLightbox, setShowImageLightbox] = React.useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
 
@@ -92,15 +95,18 @@ export default function BlogDetailPage() {
     void loadPost();
   }, [loadPost]);
 
-  // Dismiss word lookup popover on Escape
+  // Dismiss word lookup popover or image lightbox on Escape
   React.useEffect(() => {
-    if (!selectedLookup) return;
+    if (!selectedLookup && !showImageLightbox) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSelectedLookup(null);
+      if (e.key === "Escape") {
+        setSelectedLookup(null);
+        setShowImageLightbox(false);
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selectedLookup]);
+  }, [selectedLookup, showImageLightbox]);
 
   const canEditOrDelete = Boolean(
     user && post && (user.id === post.authorId || profile?.role === "admin")
@@ -336,13 +342,24 @@ export default function BlogDetailPage() {
         {/* Left Column: Article Content */}
         <article className="lg:col-span-8 rounded-3xl bg-white dark:bg-[#121826] border border-slate-200/90 dark:border-slate-800 shadow-xs overflow-hidden">
           {post.coverImageUrl && (
-            <div className="relative aspect-[16/9] w-full bg-slate-100 dark:bg-slate-900 overflow-hidden">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={post.coverImageUrl}
-                alt={post.title}
-                className="h-full w-full object-cover"
-              />
+            <div className="relative w-full bg-slate-50 dark:bg-slate-900/80 border-b border-slate-100 dark:border-slate-800 p-3 sm:p-5 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setShowImageLightbox(true)}
+                className="group relative inline-block max-w-full cursor-zoom-in focus:outline-none"
+                title={bi("Click to view full image", "Bấm để phóng to ảnh")}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={post.coverImageUrl}
+                  alt={post.title}
+                  className="w-auto max-w-full max-h-[680px] h-auto object-contain rounded-2xl shadow-sm transition-transform duration-200 group-hover:scale-[1.005]"
+                />
+                <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-950/75 text-white text-[11px] font-semibold backdrop-blur-md opacity-80 group-hover:opacity-100 transition-opacity shadow-sm">
+                  <ZoomIn className="h-3.5 w-3.5" />
+                  <span>{bi("Zoom", "Phóng to")}</span>
+                </span>
+              </button>
             </div>
           )}
 
@@ -569,6 +586,30 @@ export default function BlogDetailPage() {
             onSave={handleSaveSingleWord}
             onRequireLogin={redirectToLogin}
             onClose={() => setSelectedLookup(null)}
+          />
+        </div>
+      )}
+
+      {/* Fullscreen Image Lightbox */}
+      {showImageLightbox && post.coverImageUrl && (
+        <div
+          className="fixed inset-0 z-[70] bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4 sm:p-8 animate-in fade-in duration-150"
+          onClick={() => setShowImageLightbox(false)}
+        >
+          <button
+            type="button"
+            onClick={() => setShowImageLightbox(false)}
+            className="absolute top-4 right-4 h-10 w-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-colors cursor-pointer"
+            aria-label={bi("Close image preview", "Đóng phóng to ảnh")}
+          >
+            <X className="h-5 w-5" />
+          </button>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={post.coverImageUrl}
+            alt={post.title}
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-full max-h-[92vh] w-auto h-auto object-contain rounded-2xl shadow-2xl"
           />
         </div>
       )}

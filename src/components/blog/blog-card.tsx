@@ -53,15 +53,15 @@ export function BlogCard({ post, onToggleLike, liking = false }: BlogCardProps) 
   return (
     <article className="group rounded-3xl bg-white dark:bg-[#121826] border border-slate-200/90 dark:border-slate-800 shadow-[0_1px_3px_rgba(0,0,0,0.03)] hover:shadow-xl hover:-translate-y-0.5 transition-all duration-200 overflow-hidden flex flex-col">
       <Link href={`/blog/${post.id}`} className="flex flex-col flex-1 min-w-0">
-        {/* Cover Image (16:9) */}
-        <div className="relative aspect-[16/9] w-full overflow-hidden bg-slate-100 dark:bg-slate-900">
+        {/* Cover Image (4:3 uncropped with object-contain so comics/infographics never clip) */}
+        <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-50 dark:bg-slate-900/90 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-center">
           {post.coverImageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={post.coverImageUrl}
               alt={post.title}
               loading="lazy"
-              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+              className="h-full w-full object-contain p-2 transition-transform duration-300 group-hover:scale-[1.02]"
             />
           ) : (
             <div
@@ -75,38 +75,28 @@ export function BlogCard({ post, onToggleLike, liking = false }: BlogCardProps) 
               </span>
             </div>
           )}
-
-          {/* Top-left Level Badge */}
-          <div className="absolute top-3 left-3 flex items-center gap-1.5">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-950/70 text-white backdrop-blur-md border border-white/15">
-              {post.level}
-            </span>
-          </div>
-
-          {/* Top-right Attached Vocab Count Badge */}
-          <div className="absolute top-3 right-3">
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-600/90 text-white backdrop-blur-md shadow-sm">
-              <BookOpen className="h-3 w-3" />
-              <span>{bi(`${post.vocabItems.length} words`, `${post.vocabItems.length} từ`)}</span>
-            </span>
-          </div>
         </div>
 
         {/* Body */}
         <div className="p-4 sm:p-5 flex-1 flex flex-col gap-2.5">
-          {/* Tags */}
-          {post.tags.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {post.tags.slice(0, 3).map((tag) => (
-                <span
-                  key={tag}
-                  className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
-                >
-                  #{tag}
-                </span>
-              ))}
-            </div>
-          )}
+          {/* Level, Vocab Count & Tags Strip (placed below image so cover art is never obscured) */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-slate-900 dark:bg-slate-700 text-white">
+              {post.level}
+            </span>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/70">
+              <BookOpen className="h-2.5 w-2.5" />
+              <span>{bi(`${post.vocabItems.length} words`, `${post.vocabItems.length} từ`)}</span>
+            </span>
+            {post.tags.slice(0, 3).map((tag) => (
+              <span
+                key={tag}
+                className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+              >
+                #{tag}
+              </span>
+            ))}
+          </div>
 
           {/* Title */}
           <h2 className="text-base font-extrabold font-display text-slate-900 dark:text-white leading-snug line-clamp-2 group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">
