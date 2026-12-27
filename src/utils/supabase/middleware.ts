@@ -69,11 +69,18 @@ export async function updateSession(request: NextRequest) {
 
   const pathname = request.nextUrl.pathname;
 
-  // 1. PUBLIC ROUTES: Chỉ cho phép Tổng quan (/), Đăng nhập, Đăng ký, Auth Callback và API
+  // 1. PUBLIC ROUTES: Cho phép Tổng quan (/), Blog công khai (/blog, /blog/[id]), Đăng nhập, Đăng ký, Auth Callback và API
   const isAuthPage = pathname.startsWith("/login") || pathname.startsWith("/signup");
   const isAuthCallback = pathname.startsWith("/auth/callback");
   const isApiRoute = pathname.startsWith("/api");
-  const isGuestAllowedRoute = pathname === "/" || isAuthPage || isAuthCallback || isApiRoute;
+  const isBlogProtectedRoute =
+    pathname === "/blog/new" ||
+    pathname.startsWith("/blog/new/") ||
+    /^\/blog\/[^/]+\/edit(?:\/|$)/.test(pathname);
+  const isPublicBlogRoute =
+    (pathname === "/blog" || pathname.startsWith("/blog/")) && !isBlogProtectedRoute;
+  const isGuestAllowedRoute =
+    pathname === "/" || isAuthPage || isAuthCallback || isApiRoute || isPublicBlogRoute;
 
   // 2. ADMIN ROUTES: Bắt buộc đăng nhập VÀ có role = 'admin'
   const isAdminRoute = pathname.startsWith("/admin");

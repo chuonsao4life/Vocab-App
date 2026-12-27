@@ -1,6 +1,6 @@
 import { createClient } from "@/utils/supabase/client";
 
-export type StorageBucket = "avatars" | "media" | "card-images";
+export type StorageBucket = "avatars" | "media" | "card-images" | "blog-images";
 export type MediaFolder = "audio" | "shop" | "lessons" | "datasets";
 
 function sanitizeFileName(name: string): string {
@@ -99,6 +99,34 @@ export async function uploadCardImage(
   return {
     path,
     publicUrl: getPublicStorageUrl("card-images", path),
+  };
+}
+
+/**
+ * Upload ảnh bìa minh họa cho bài viết Blog vào bucket "blog-images" (path: <userId>/<timestamp>-<name>).
+ */
+export async function uploadBlogCoverImage(
+  userId: string,
+  file: File | Blob,
+  fileName = "blog-cover.webp"
+): Promise<{ path: string; publicUrl: string }> {
+  const supabase = createClient();
+  const safeName = sanitizeFileName(fileName);
+  const path = `${userId}/${Date.now()}-${safeName}`;
+
+  const { error } = await supabase.storage.from("blog-images").upload(path, file, {
+    cacheControl: "31536000",
+    upsert: false,
+    contentType: file.type || "image/webp",
+  });
+
+  if (error) {
+    throw new Error(`Upload ảnh bìa bài viết thất bại: ${error.message}`);
+  }
+
+  return {
+    path,
+    publicUrl: getPublicStorageUrl("blog-images", path),
   };
 }
 

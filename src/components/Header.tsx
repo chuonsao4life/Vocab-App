@@ -25,6 +25,7 @@ const NAV_ROUTES: NavRoute[] = [
   // { href: "/writing", labelKey: "nav.writing" },
   // { href: "/reading", labelKey: "nav.reading" },
   { href: "/grammar", labelKey: "nav.grammar" },
+  { href: "/blog", labelKey: "nav.blog" },
   // { href: "/shop", labelKey: "nav.shop" },
   // { href: "/leaderboard", labelKey: "nav.leaderboard" },
 ];
@@ -80,8 +81,8 @@ export function Header() {
               </span>
             </Link>
 
-            {/* Pill Navigation Bar (chỉ hiển thị khi đã đăng nhập) */}
-            {user && (
+            {/* Pill Navigation Bar (đầy đủ khi đã đăng nhập, hiển thị Blog cho khách) */}
+            {user ? (
               <nav
                 className="hidden lg:flex items-center gap-0.5 p-1 bg-surface-canvas rounded-full max-w-full overflow-x-auto scrollbar-none"
                 data-active-classes="text-accent-forest font-bold bg-surface-subtle"
@@ -106,6 +107,19 @@ export function Header() {
                     </Link>
                   );
                 })}
+              </nav>
+            ) : (
+              <nav className="flex items-center gap-0.5 p-1 bg-surface-canvas rounded-full">
+                <Link
+                  href="/blog"
+                  className={`px-3 py-1.5 rounded-full font-label-md text-xs sm:text-label-md whitespace-nowrap transition-all ${
+                    pathname === "/blog" || pathname.startsWith("/blog/")
+                      ? "text-accent-forest font-bold bg-surface-subtle shadow-xs"
+                      : "text-text-muted hover:text-accent-forest font-medium hover:bg-surface-subtle/50"
+                  }`}
+                >
+                  {t("nav.blog")}
+                </Link>
               </nav>
             )}
           </div>
